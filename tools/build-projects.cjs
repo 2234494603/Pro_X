@@ -28,9 +28,53 @@ const memoryDir = path.join(projectsRoot, memory.slug);
 const markdownName = '4M PSRAM下省内存相关修改.md';
 const guide = fs.readFileSync(path.join(memoryDir, markdownName), 'utf8');
 const sourceFiles = ['hx350x.ld', 'hx350x_cfg.h', 'user_config_tab.c'];
+const memoryWalkthrough = `
+<section aria-labelledby="memory-start"><h2 id="memory-start">先看懂：这次到底要省什么内存？</h2>
+<p>PSRAM 可以理解成设备运行时使用的工作空间。界面画面、摄像头图像、拍照和录像都会占用它。使用 HX3508C 等小内存芯片，又连接较大的屏幕时，需要减少部分占用，把空间留给拍照和录像。</p>
+<p>这份资料涉及三类调整：用配套链接脚本调整代码和数据的放置；开启配套的运行配置；把界面缓冲从 3 个减到 2 个。它们需要配合使用，并在实际设备上检查效果。</p>
+<h2>三个文件，各自负责什么？</h2>
+<div style="overflow-x:auto"><table><caption>文件作用与本次操作</caption><thead><tr><th scope="col">文件</th><th scope="col">通俗解释</th><th scope="col">你要做的事</th></tr></thead><tbody>
+<tr><th scope="row"><code>hx350x.ld</code></th><td>链接脚本，相当于程序的“空间分配表”，决定代码和数据放到哪些地址。</td><td>备份工程原文件，再使用资料包提供的版本；重新编译并检查链接结果。</td></tr>
+<tr><th scope="row"><code>hx350x_cfg.h</code></th><td>芯片配置头文件，集中提供编译开关和内存段定义。</td><td>确认工程中有 <code>#define RUN_SPIF</code>。配套文件已经包含这一行。</td></tr>
+<tr><th scope="row"><code>user_config_tab.c</code></th><td>设备配置表，包含屏幕、摄像头、时钟等设置。</td><td>找到 <code>hardware_setup</code>，把 <code>lcd_ui_frame_reduce</code> 从 0 改为 1。</td></tr>
+</tbody></table></div>
+<h2>按这个顺序操作</h2>
+<h3>1. 先保留原配置，记录当前内存</h3>
+<p>备份这三个文件，记录当前固件版本、屏幕分辨率，以及摄像头的分辨率和帧率。在工程可输出调试日志的初始化完成位置调用 <code>hal_sysMemPrint();</code>，保留修改前的内存日志。该函数的声明和可调用时机以你的 SDK 为准。</p>
+<h3>2. 替换 hx350x.ld：调整代码与数据的放置</h3>
+<p>原始指引给出的工程路径是 <code>mcu/boot/inc/hx350x.ld</code>。备份后，将资料包中的同名文件放到该位置，并确认构建配置实际使用了这个脚本。原文说明这一步可以节省代码空间；具体节省量需要查看修改前后的链接 map 文件和运行日志。</p>
+<p>阅读脚本时，先看 <code>MEMORY</code>，再看 <code>SECTIONS</code>：前者定义地址区域，后者决定哪些代码和数据进入这些区域。脚本末尾的 <code>__psram_remain_size</code> 用于计算静态布局后的剩余空间，运行后还会有动态分配。</p>
+<p>文件中的 <code>LENGTH = 32M</code> 是链接地址区域的定义，不能据此认定设备装有 32 MB PSRAM。脚本另外通过 <code>boot_psram_size</code> 计算 <code>__psram_size</code>，并用断言检查静态布局是否超出该容量；需要核对工程实际传入的容量。</p>
+<h3>3. 检查 hx350x_cfg.h：确认 RUN_SPIF 已定义</h3>
+<p>打开工程中的 <code>mcu/boot/inc/hx350x_cfg.h</code>，搜索下面这一行。如果已经存在有效定义，就不必重复添加。</p>
+<pre><code>#define RUN_SPIF</code></pre>
+<p>这是一个供条件编译判断是否定义的宏，原始指引要求与配套链接脚本一起使用。当前资料没有提供它的全部引用和启动代码，因此具体哪些代码受它控制，要在完整 SDK 中搜索 <code>RUN_SPIF</code> 确认。</p>
+<h3>4. 修改 user_config_tab.c：少用一个界面缓冲</h3>
+<p>搜索 <code>HARDWARE_SETUP_T hardware_setup</code>，再找到 <code>lcd_ui_frame_reduce</code>。配套源码中仍然是 <strong>0</strong>，复制文件后也需要检查这一项。</p>
+<pre><code>// 修改前：默认使用 3 个 UI 显示缓冲
+.lcd_ui_frame_reduce = 0,
+
+// 修改后：使用 2 个 UI 显示缓冲，节省其中 1 个
+.lcd_ui_frame_reduce = 1,</code></pre>
+<p>上面是修改前后的对照，配置表中只保留修改后的那一行。源码注释明确说明：设置为 1 会省掉一个 <code>FTYPE_UI_DISPLAY framebuf</code>。</p>
+<p>例如，假设 UI 缓冲为 800 × 480、每像素 2 字节，一个缓冲约占 800 × 480 × 2 = 768,000 字节，即 750 KiB。这只是估算示例，实际大小还取决于像素格式、行对齐及 SDK 分配方式。</p>
+<h3>5. 摄像头缓存仍占空间时，再检查 UVC 配置</h3>
+<p>原始指引还要求检查完整工程中的 <code>dev/usb/husb/husb_api.h</code>。该文件没有包含在当前资料包中，需要到你的 SDK 工程内修改。</p>
+<ul><li><code>_UVC_JPG_CACHE_SIZE_HIGH</code>：原文给出的尝试值为 <code>(100*1024L)</code>，也就是 100 KiB。它涉及 JPEG 缓存容量，值过小可能装不下复杂场景下的图像帧。</li>
+<li><code>UVC_CACHE_NUM</code>：按原始指引改为 <code>3</code>。修改后应检查摄像头预览和录像是否连续稳定。</li>
+<li><code>HAL_USENSOR_SAVE_CARD_DIRECT</code>：需要拍照或录像时，原文要求设为 <code>1</code> 或 <code>2</code>。资料未解释两个值的区别，应在完整 SDK 中查看该宏的注释和条件分支，再选择对应模式。</li></ul>
+<p>如果日志出现 <code>Frame overflow</code>，说明当前缓存配置无法容纳相应图像帧，应按照原始指引增大容量并重新测试。不要仅以“能编译通过”判断缓存够用。</p>
+<h2>改完以后，怎样确认有效？</h2>
+<ol><li><strong>重新完整编译：</strong>确认构建使用的是新链接脚本，检查链接错误和内存容量断言，并对比 map 文件中的各段占用。</li>
+<li><strong>开机对比内存：</strong>在与修改前相同的阶段输出 <code>hal_sysMemPrint();</code> 日志，比较剩余空间。再检查开启预览、拍照和录像后的内存情况。</li>
+<li><strong>检查界面：</strong>反复切换菜单、刷新大面积画面，观察是否出现花屏、撕裂或刷新异常。</li>
+<li><strong>检查摄像头：</strong>在相同分辨率和帧率下测试细节丰富、运动较多的画面，关注 <code>Frame overflow</code> 和丢帧日志。</li>
+<li><strong>检查保存：</strong>实际拍照、连续录像并播放保存的文件，确认文件完整、画面正常。</li></ol>
+<p>判断标准是：相同测试条件下，内存占用有所改善，同时界面、预览、拍照和录像仍然正常。当前资料没有提供板测日志，因此这里不预设节省量或测试结果。</p></section>`;
 const memoryHtml = page(memory.title, `<p class="eyebrow">工程实践 / 内存配置</p><h1>${memory.title}</h1><p class="lead">${memory.summary}</p>
-<h2>原始修改指引</h2><pre>${escape(guide)}</pre><h2>配套文件</h2><ul>${[markdownName, '4M PSRAM下省内存相关修改.zip', ...sourceFiles].map(name => `<li><a href="${urlPath(name)}" download>${escape(name)}</a></li>`).join('')}</ul>
-${sourceFiles.map(name => `<details><summary>${escape(name)} · 查看源码</summary><pre><code>${escape(fs.readFileSync(path.join(memoryDir, name), 'utf8'))}</code></pre></details>`).join('')}`, '../../');
+${memoryWalkthrough}
+<details><summary>对照资料：原始修改指引</summary><pre>${escape(guide)}</pre></details><h2>配套文件与完整源码</h2><p>下面保留原始附件和三个文件的完整内容，方便对照上面的步骤查找。原始文件保持资料包中的配置值。</p><ul>${[markdownName, '4M PSRAM下省内存相关修改.zip', ...sourceFiles].map(name => `<li><a href="${urlPath(name)}" download>${escape(name)}</a></li>`).join('')}</ul>
+${sourceFiles.map(name => `<details open><summary>${escape(name)} · 查看源码</summary><pre><code>${escape(fs.readFileSync(path.join(memoryDir, name), 'utf8'))}</code></pre></details>`).join('')}`, '../../');
 fs.writeFileSync(path.join(memoryDir, 'guide.html'), memoryHtml);
 
 const modules = [];
