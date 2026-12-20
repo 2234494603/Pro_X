@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 MB PSRAM 内存优化 · Pro-X</title><link rel="stylesheet" href="../../Interface/knowledge-base.css">
+<style>.catalogue{max-width:1180px;margin:auto;padding:36px 22px 72px}.catalogue h1{font-size:clamp(30px,5vw,52px);line-height:1.2}.catalogue .lead{max-width:820px}.catalogue .entry-grid{margin:28px 0}.catalogue .entry{cursor:default}.catalogue .entry-actions{display:flex;flex-wrap:wrap;gap:8px}.catalogue a{color:inherit;text-underline-offset:4px}.catalogue .btn{text-decoration:none}.catalogue ul{padding-left:24px}.catalogue li{margin:10px 0;overflow-wrap:anywhere}.catalogue pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:24px;border:1px solid var(--line);border-radius:14px;font:15px/1.8 Consolas,"Microsoft YaHei",monospace}.catalogue .note{color:var(--muted);font-size:14px}a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}</style></head>
+<body><div class="water-bg" aria-hidden="true"></div><header class="topbar"><nav class="top-inner" aria-label="主导航"><a class="btn soft" href="../../Pro_X.html">← Pro-X 首页</a><a class="btn soft" href="../../KnowledgeBase/index.html">全部知识库 / 搜索</a></nav></header><main class="catalogue"><p class="eyebrow">工程实践 / 内存配置</p><h1>4 MB PSRAM 内存优化</h1><p class="lead">HX3508C 等小内存芯片的内存配置指引，附链接脚本、配置头文件、用户配置源码与原始修改包。</p>
+<h2>原始修改指引</h2><pre>
+### 4M PSRAM 下 省内存相关修改指引
+- 1. 使用背景： 当用户使用HX3508C等小内存芯片，且接比较大的屏，软件需要预留更多的内存供拍照/录像使用。
+- 2. 修改方法：
+-  (1). 将 mcu/boot/inc/hx350x.ld 文件备份，然后使用该文件夹下的 hx350x.ld 进行替换 
+       --&gt;该部分修改可以节省代码空间
+-  (2). mcu/boot/inc/hx350x_cfg.h文件中，增加宏定义
+       #define  RUN_SPIF
+-  (3). user_config_tab.c文件中，hardware_setup结构体中，将 lcd_ui_frame_reduce 配置为 1
+- 3. 注意事项：
+- (1). 有可能剩余内存不够，用户可以先开机调用 hal_sysMemPrint(); 查看剩余内存
+- (2). dev/usb/husb/husb_api.h文件中：
+-     A. 适当修改 _UVC_JPG_CACHE_SIZE_HIGH， 可改为 (100*1024L)
+-         确保复杂场景下不会报 “Frame overflow” 错误，否则需要继续加大配置
+-     B. 将 UVC_CACHE_NUM 修改为 3
+- (3). 如果需要拍照/录像，需要修改 宏 HAL_USENSOR_SAVE_CARD_DIRECT 为 1 或 2</pre><h2>配套文件</h2><ul><li><a href="4M%20PSRAM%E4%B8%8B%E7%9C%81%E5%86%85%E5%AD%98%E7%9B%B8%E5%85%B3%E4%BF%AE%E6%94%B9.md" download>4M PSRAM下省内存相关修改.md</a></li><li><a href="4M%20PSRAM%E4%B8%8B%E7%9C%81%E5%86%85%E5%AD%98%E7%9B%B8%E5%85%B3%E4%BF%AE%E6%94%B9.zip" download>4M PSRAM下省内存相关修改.zip</a></li><li><a href="hx350x.ld" download>hx350x.ld</a></li><li><a href="hx350x_cfg.h" download>hx350x_cfg.h</a></li><li><a href="user_config_tab.c" download>user_config_tab.c</a></li></ul>
+<details><summary>hx350x.ld · 查看源码</summary><pre><code>MEMORY
+{
+    boot     : ORIGIN = 0xFFFFFC00, LENGTH = 0x0000200
+    ram_boot : ORIGIN = 0x00008000, LENGTH = 32K
+    i_ram_user : ORIGIN = 0x00000000, LENGTH = 32K
+    i_psram    : ORIGIN = 0x02000000, LENGTH = 32M
+
+
+    d_ram_user : ORIGIN = 0x40000000, LENGTH = 32K
+    d_usb_ram  : ORIGIN = 0x40008000, LENGTH = 32K
+    d_line_ram : ORIGIN = 0x40020000, LENGTH = 96K
+    d_psram    : ORIGIN = 0x42000000, LENGTH = 32M
+	d_flash    : ORIGIN = 0x44000000, LENGTH = 32M
+
+	mp3_text   : ORIGIN = 0x00008000, LENGTH = 32K
+    mp3_ram	   : ORIGIN = 0x40020000, LENGTH = 96K
+    nes_text   : ORIGIN = 0x00008000, LENGTH = 32K    
+    nes_ram	   : ORIGIN = 0x40020000, LENGTH = 96K
+
+    exsdram    : ORIGIN = 0x00000000, LENGTH = 8M
+    FLASH_LMA  : ORIGIN = 0x00000000, LENGTH = 32M
+}
+
+ENTRY(Reset_Handler)
+ 
+SECTIONS
+{
+    __psram_size = (boot_psram_size * 1024*1024);
+    /* bootsec */
+    .bootsec :
+    {
+        KEEP(*(.bootsec))
+    } &gt; boot AT&gt;FLASH_LMA
+
+
+    /* user code in sram */ 
+	.on_sram_code : ALIGN(512)
+    {
+_sram_code_start = .;  
+        *reset.o(*.text)
+        . = ALIGN(0x4) ;
+        KEEP(*(*.vectors*))
+        KEEP(*reset.S.o(*.text*))
+        KEEP(*csi_rv32_asm.S.o(*.text*))
+		*(.boot_kepttext)
+        *(.sram_text)
+        . = ALIGN(0x4) ;
+
+_sram_code_end = .;  
+    } &gt; i_ram_user AT&gt;FLASH_LMA
+
+    /* user data in sram */ 
+    _on_sram_data_vma = ORIGIN(d_ram_user) + SIZEOF(.on_sram_code);
+	.on_sram_data (_on_sram_data_vma): 
+    {
+        . = ALIGN (4) ;
+_sram_data_start = .; 
+        *(.boot_keptdata)
+        *(.boot_keptcode)
+		*(.sram_code)
+        *(.sram_data)
+        . = ALIGN(0x4) ;
+_sram_data_end = .; 
+    } &gt; d_ram_user AT&gt;FLASH_LMA
+    /* user variable and buf use in sram */ 
+    .sram_data (NOLOAD):
+    {
+__sram_start = .;
+        /* buff if need run in sram */
+        *(.sram_usb11fifo)
+        *(.sram_comm)
+    } &gt; d_ram_user  
+__sram_remian_addr = ALIGN(64) + 0;	 
+
+
+     /*boot code */
+    .boot_code : ALIGN(512)
+    {
+_boot_vma = .;
+        *(.boot_text)
+        *(.boot_data)
+        . = ALIGN (4) ;
+    } &gt; ram_boot AT&gt;FLASH_LMA
+
+    /* user variable and buf use in uram */
+    .uram_data (NOLOAD):
+    {
+__uram_start = .;
+        *(.uram_usb20fifo)
+        *(.uram_comm)
+        *(.uram_data)
+    } &gt; d_usb_ram
+__uram_remian_addr = ALIGN(64) + 0;	 
+
+    /* user variable and buf use in lram */
+    .lram_data (NOLOAD) :
+    {
+__lram_start = .;
+        *(.linebuf)
+    } &gt; d_line_ram   
+__lram_remian_addr = ALIGN(64) + 0;	
+
+
+	/* mp3 user code and ram overlay in uram and line_ram */
+	.mp3_text : ALIGN(512)
+    {
+__mp3_text_start = .;
+        *(.mp3_text)
+		. = ALIGN (4);
+    } &gt; mp3_text AT&gt;FLASH_LMA		
+    .mp3_code : ALIGN(512)
+    {
+__mp3_code_start = .;
+        *(.mp3_code)
+		. = ALIGN (4);
+    } &gt; mp3_ram	AT&gt;FLASH_LMA 
+    .mp3_data (NOLOAD): 
+    {
+        *(.mp3_data)
+        . = ALIGN (4);
+    } &gt; mp3_ram
+
+    /* nes user code and ram overlay in uram and line_ram */
+	.nes_com_text : ALIGN(512)
+    {
+__nes_text_start = .;
+        *(.nes_com_text)
+		. = ALIGN (4);
+    } &gt; nes_text AT&gt;FLASH_LMA	
+	/* user code and ram overlay in usb_ram */
+	INCLUDE nes_mapper.ld
+
+    .nes_code : ALIGN(512)
+    {
+__nes_code_start = .;
+        *(.nes_code)
+		. = ALIGN (4);
+    } &gt; nes_ram	AT&gt;FLASH_LMA	
+    .nes_data (NOLOAD): 
+    {
+__nes_data_start = .;
+        *(.nes_data)
+    __nes_data_init_start = .;
+        *(.nes_data_init)
+    __nes_data_init_end = .;
+        . = ALIGN (4);
+__nes_data_end = .;
+    } &gt; nes_ram	
+
+    
+    /* user code in psram */ 
+    .on_psram_code : ALIGN(512)
+    {
+__psram_code_start = .;
+        __stext = . ; 
+        *(.maintxt)
+    
+        *(.psram_text)
+
+        KEEP (*(.init))
+        KEEP (*(.fini))
+        . = ALIGN (4) ;
+        PROVIDE(__ctbp = .);   
+        *(.call_table_text)
+        . = ALIGN(0x10) ;
+        __etext = . ;
+
+        /*将libc.a的代码明确放置到PSRAM*/
+        PROVIDE(__libc_start = .);
+        *libc.a:(.text*)
+        *libc.a:(.rodata*)
+        PROVIDE(__libc_end = .);
+        . = ALIGN (4) ;
+
+        /*将libgcc.a的代码明确放置到PSRAM*/
+        PROVIDE(__libgcc_start = .);
+        *libgcc.a:(.text*)
+        *libgcc.a:(.rodata*)
+        PROVIDE(__libgcc_end = .);
+
+        . = ALIGN (4) ;
+__psram_code_end = .;	
+    } &gt; i_psram AT&gt;FLASH_LMA
+    /* user data in psram */ 
+	_on_psram_data_vma = ORIGIN(d_psram) + SIZEOF(.on_psram_code);
+	.on_psram_data (_on_psram_data_vma) : 
+    {
+        . = ALIGN (4) ;
+_psram_data_start = .;  
+        __srodata = .;  
+        *(.psram_code)      
+      
+        . = ALIGN(0x4) ;
+        __sdata = . ;
+        __data_start__ = . ;
+        data_start = . ;
+        *(.psram_data) 
+        *(.got.plt)
+        *(.got)
+        *(.gnu.linkonce.r*)
+        *(.data)
+        *(.data*)
+        *(.data1)
+        *(.gnu.linkonce.d*)
+        *(.data1)
+        *(.gcc_except_table)
+        *(.gcc_except_table*)
+        __start_init_call = .;
+        *(.initcall.init)
+        __stop_init_call = .;
+        __start_cmd = .;
+        *(.bootloaddata.cmd)
+        . = ALIGN(4) ;
+        __stop_cmd = .;
+        *(.sdata)
+        *(.sdata.*)
+        *(.sdata2.*)
+        *(.gnu.linkonce.s.*)
+        *(__libc_atexit)
+        *(__libc_subinit)
+        *(__libc_subfreeres)
+        *(.note.ABI-tag)
+        __edata = .;
+        __data_end__ = .;
+        . = ALIGN(0x4) ;
+        __global_pointer$ = .;
+        
+        . = ALIGN(4) ;      
+_psram_data_end = .; 
+    } &gt; d_psram AT&gt;FLASH_LMA
+    /* bss in psram */
+    .bss ALIGN(4) (NOLOAD):  
+    {
+__bss_start = .;
+        *(.dynsbss)
+        *(.sbss)
+        *(.sbss.*)
+        *(.scommon)
+        *(.dynbss)
+        *(.bss)
+        *(.bss.*)
+        *(COMMON)
+        *(._psram_buf_)	
+    } &gt; d_psram	
+_psram_remian_addr = ALIGN(64) + 0;	 
+
+     /* user code in flash */
+    _on_flash_code_lma = ((LOADADDR(.on_psram_data) + SIZEOF(.on_psram_data) + 0x1FF) &amp; 0xfffffe00);
+	_on_flash_code_vma = ORIGIN(d_flash) + _on_flash_code_lma;
+    .on_flash_code (_on_flash_code_vma) : ALIGN(512)
+    {
+        . = ALIGN(0x4) ;
+        __stext = . ; 
+        *(.text)     
+        *(.text*)
+        *(.text.*)
+        *(.gnu.warning)
+        *(.stub)
+        *(.gnu.linkonce.t*)
+        *(.glue_7t)
+        *(.glue_7)
+        *(.jcr)
+        __etext = . ;
+
+        . = ALIGN(0x4) ;    
+        __srodata = .;        
+        *(.rdata)
+        *(.rdata*)
+        *(.rdata1)
+        *(.rdata.*)
+        *(.rodata)
+        *(.rodata1)
+        *(.rodata*)
+        *(.rodata.*)
+        *(.rodata.str1.4)
+        *(.srodata*)
+        . = ALIGN(0x4) ;
+        __ctor_start__ = .;
+        KEEP (*(SORT(.ctors.*)))
+        KEEP (*(.ctors))
+        __ctor_end__ = .;
+        KEEP (*(SORT(.dtors.*)))
+        KEEP (*(.dtors))
+        __dtor_end__ = .;
+        . = ALIGN(0x4) ;
+        __erodata = .;
+        __rodata_end__ = .; 
+        
+        . = ALIGN(0x4) ;
+
+    } &gt; d_flash AT&gt;FLASH_LMA
+
+    .lcd_resource 0x00000000 : ALIGN(512)
+	{
+		*(.lcd_res.struct)
+		*(.lcd_res*)
+	} &gt; exsdram AT&gt;FLASH_LMA
+    .lcd_alt_resource 0x00000000 : ALIGN(512)
+	{
+        *(.lcd_alt_res.struct)
+		*(.lcd_alt_res*)
+	} &gt; exsdram AT&gt;FLASH_LMA
+    .sensor_resource 0x00000000: ALIGN(512)
+    {
+		*(.sensor_res.header)
+
+		_res_sensor_header_item_start = .;
+		*(.sensor_res.header.items)
+		_res_sensor_header_item_end = .;
+
+		*(.sensor_res.isp_tab)
+
+		*(.sensor_res.struct)
+
+		*(.sensor_res.init_tab)
+	}&gt; exsdram AT&gt;FLASH_LMA
+    .res_save 0x00000000 : ALIGN(4096)
+    {
+        *(.uvc_save_def_res)
+        *(.uvc_save_res)
+		. = ALIGN (4096);
+    } &gt; exsdram AT&gt;FLASH_LMA
+    .eh_frame (NOLOAD):
+    {
+        *(.eh_frame)
+    } &gt; exsdram
+
+    /*************************** extern varial define *****************************************/
+    /* flash base addr */
+    _flash_base    = ORIGIN(d_flash);
+    _psram_base    = ORIGIN(d_psram);
+    _uram_base     = ORIGIN(d_usb_ram);
+    /*boot area  psram init*/
+    _boot_vma_or1k = _boot_vma &amp;~0x40000000;
+    _boot_code_len = ((SIZEOF(.boot_code) + 511) / 512);
+    _boot_code_sec = (LOADADDR(.boot_code) / 512);
+
+
+
+    /*start lba address for sram upload in SPI-FLASH */    
+	_text_start_or1k = _sram_code_start &amp;~0x40000000;
+    _text_sec = (LOADADDR(.on_sram_code) / 512);
+     /*code lba length */
+    _text_len = (_sram_data_end - ORIGIN(d_ram_user) + 0x1ff) / 512;
+
+    /* stack define in sram*/
+    __stack_size     = 4096 + 1024;
+    ASSERT(((ORIGIN(d_ram_user) + LENGTH(d_ram_user) - __sram_remian_addr) &gt;= __stack_size),&quot;No memroy for stack&quot;)
+    /* sram remain */
+    /*__sram_remian_addr*/
+    __sram_remain_size = LENGTH(d_ram_user) - (__sram_remian_addr - ORIGIN(d_ram_user)) - __stack_size;
+
+    /* uram remain */
+    /*__uram_remian_addr*/
+    __uram_remain_size = LENGTH(d_usb_ram) - (__uram_remian_addr - ORIGIN(d_usb_ram));
+
+    /* lram remain */
+    /*__lram_remian_addr*/
+    __lram_remain_size = LENGTH(d_line_ram) - (__lram_remian_addr - ORIGIN(d_line_ram));
+
+    /*start lba address for psram upload in SPI-FLASH */
+	_psram_text_start = __psram_code_start;
+    _psram_text_sec = (LOADADDR(.on_psram_code) / 512);
+     /*code lba length */
+    _psram_text_len = ((_psram_data_end - ORIGIN(d_psram) + 0x1ff) / 512);
+    /* psram size check*/
+    ASSERT( ((_psram_remian_addr -  ORIGIN(d_psram))  &lt;  __psram_size),&quot;No memroy for psram&quot;)
+    
+    __psram_remain_size = (ORIGIN(d_psram) + __psram_size - _psram_remian_addr);
+    /* bss */
+    /* __bss_start */
+    __bss_end = _psram_remian_addr /*+ __psram_remain_size*/;
+
+ 
+
+	/*addr of resource in spiflash,uint:byte*/
+    _lcd_res_lma = LOADADDR(.lcd_resource);
+	_lcd_res_size = SIZEOF(.lcd_resource);
+
+    _lcd_alt_res_lma = LOADADDR(.lcd_alt_resource);
+	_lcd_alt_res_size = SIZEOF(.lcd_alt_resource);
+
+	_sensor_resource_start_addr = LOADADDR(.sensor_resource);
+	_res_sensor_header_len = _res_sensor_header_item_end - _res_sensor_header_item_start;
+
+    _res_save_start_addr = LOADADDR(.res_save);
+	_res_save_len 	= SIZEOF(.res_save);
+
+	__mp3_text_len = (SIZEOF(.mp3_text));
+	__mp3_text_addr = (LOADADDR(.mp3_text));
+		
+	__mp3_code_len = (SIZEOF(.mp3_code));
+	__mp3_code_addr = (LOADADDR(.mp3_code));
+
+	__nes_text_len = (SIZEOF(.nes_com_text));
+	__nes_text_addr = (LOADADDR(.nes_com_text));
+		
+	__nes_code_len = (SIZEOF(.nes_code));
+	__nes_code_addr = (LOADADDR(.nes_code));    
+}
+PROVIDE(__stack = (ORIGIN(d_ram_user) + LENGTH(d_ram_user)) - 4);
+</code></pre></details><details><summary>hx350x_cfg.h · 查看源码</summary><pre><code>/******************** (C) COPYRIGHT 2023 HX ************************
+* File Name          :
+* Author             : 
+* Version            : v1
+* Date               : 08/24/2023
+* Description        : 
+***************************************************************************/
+#ifndef  hx350x_CFG_H
+   #define  hx350x_CFG_H
+ 
+#include &lt;stdio.h&gt;  // c-std lib
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;stdarg.h&gt;
+
+#ifndef __ASSEMBLER__
+    #include &quot;riscv_header.h&quot;
+    #include &quot;core_rv32.h&quot;
+    #include &quot;typedef.h&quot;
+#endif
+
+#include &quot;../boot/inc/spi_boot_cfg.h&quot;
+
+
+
+
+
+
+
+
+#include &quot;hx350x_psram.h&quot;
+#include &quot;hx350x_misc.h&quot;
+#include &quot;hx350x_sys.h&quot;
+#include &quot;hx350x_int.h&quot;
+#include &quot;hx350x_dma.h&quot;
+#include &quot;hx350x_wdt.h&quot;
+#include &quot;hx350x_gpio.h&quot;
+#include &quot;hx350x_uart.h&quot;
+#include &quot;hx350x_dmauart.h&quot;
+#include &quot;hx350x_timer.h&quot;
+#include &quot;hx350x_tminf.h&quot;
+#include &quot;hx350x_spi0.h&quot;
+#include &quot;hx350x_spi1.h&quot;
+#include &quot;hx350x_rtc.h&quot;
+#include &quot;hx350x_md.h&quot;
+#include &quot;hx350x_iic0.h&quot;
+#include &quot;hx350x_iic1.h&quot;
+#include &quot;hx350x_dac.h&quot;
+#include &quot;hx350x_saradc.h&quot;
+#include &quot;hx350x_sd0.h&quot;
+#include &quot;hx350x_sd1.h&quot;
+#include &quot;hx350x_auadc.h&quot;
+#include &quot;hx350x_csi.h&quot;
+#include &quot;hx350x_mipi.h&quot;
+#include &quot;hx350x_mjp.h&quot;
+#include &quot;hx350x_isp.h&quot;
+#include &quot;hx350x_usb_sfr.h&quot;
+#include &quot;hx350x_usb.h&quot;
+#include &quot;hx350x_inrotate.h&quot;
+#include &quot;hx350x_lcd.h&quot;
+#include &quot;hx350x_lcdWin.h&quot;
+#include &quot;hx350x_lcdrotate.h&quot;
+#include &quot;hx350x_lcdUi.h&quot;
+#include &quot;hx350x_lcdUiLzo.h&quot;
+#include &quot;hx350x_emi.h&quot;
+#include &quot;hx350x_pmu.h&quot;
+#include &quot;hx350x_gdma.h&quot;
+#include &quot;hx350x_tlv.h&quot;
+#include &quot;../xos/xos.h&quot;
+
+
+
+
+/*******************************************************************
+**Define  MCU LAYER BOARD CFG TAB
+********************************************************************/
+/*******************************************************************
+**Define  MCU LAYER CFG 
+********************************************************************/
+#define  CFG_DCACHE_EN       1
+#define  CFG_ICACHE_EN       1
+
+
+#define  CFG_WDT_EN          1   // watch dog
+#define  CFG_MCU_DBG_EN      0
+
+
+
+#define  RUN_SPIF
+
+//--------------------------------------basic function define--------------------------------
+#define __FP__(f)               if(f){(*f)();}
+
+
+extern void uart_Printf(const char *pszStr, ...);
+#if CFG_MCU_DBG_EN
+#define debg(...)   uart_Printf(__VA_ARGS__)
+#define debg_reg(x)	uart_Printf(#x&quot;=%X\n&quot;,x)
+#else
+#define debg(...) 
+#define debg_reg(...)	
+#endif
+
+#define t_mem_set(adr,val)     (uint32_t)(adr), val
+#define t_bic_orr(adr,bic,orr) ((uint32_t)(adr))+1, bic, orr
+#define t_end				   (uint32_t)0
+
+#define BOOT_TEXT_KEPT_SECTION	        SECTION(&quot;.boot_kepttext&quot;)
+#define BOOT_DATA_KEPT_SECTION	        ALIGNED(4) SECTION(&quot;.boot_keptdata&quot;)
+#define BOOT_CODE_KEPT_SECTION	        ALIGNED(4) SECTION(&quot;.boot_keptcode&quot;)
+//OVER WRITE WITH SRAM DATA
+#define BOOT_TEXT_SECTION		        SECTION(&quot;.boot_text&quot;)
+#define BOOT_DATA_SECTION		        ALIGNED(4) SECTION(&quot;.boot_data&quot;)
+
+
+#define USB11FIFO_SECTION		        ALIGNED(4) SECTION(&quot;.sram_usb11fifo&quot;) 
+#define USB20FIFO_SECTION		        ALIGNED(4) SECTION(&quot;.uram_usb20fifo&quot;) 
+#define SRAM_DATA_SECTION			    ALIGNED(4) SECTION(&quot;.sram_comm&quot;) 
+#define URAM_DATA_SECTION			    ALIGNED(4) SECTION(&quot;.uram_comm&quot;)  
+
+
+
+#define PSRAM_TEXT_SECTION		        SECTION(&quot;.psram_text&quot;)
+#define PSRAM_CODE_SECTION		        ALIGNED(4) SECTION(&quot;.psram_code&quot;)
+#define PSRAM_DATA_SECTION		        ALIGNED(4) SECTION(&quot;.psram_data&quot;)
+#define PSRAM_SECTION			        ALIGNED(4) SECTION(&quot;._psram_buf_&quot;)
+
+#define LRAM_DATA_SECTION               ALIGNED(4) SECTION(&quot;.linebuf&quot;)
+
+
+/*mp3*/
+#define MP3TEXT_SECTION			        SECTION(&quot;.mp3_text&quot;)
+#define MP3CODE_SECTION			        ALIGNED(4) SECTION(&quot;.mp3_code&quot;)
+#define MP3DATA_SECTION			        ALIGNED(4) SECTION(&quot;.mp3_data&quot;)
+/*nes*/
+#define NES_COM_TEXT_SECTION	        SECTION(&quot;.nes_com_text&quot;)
+#define NESCODE_SECTION			        ALIGNED(4) SECTION(&quot;.nes_code&quot;)
+#define NESDATA_SECTION			        ALIGNED(4) SECTION(&quot;.nes_data&quot;)
+#define NESDATAINIT_SECTION			    ALIGNED(4) SECTION(&quot;.nes_data_init&quot;)
+
+#define __sprset(spr,n)                 spr |= BIT(n)//mtspr(spr,mfspr(spr) | (1 &lt;&lt; n))
+#define __sprclr(spr,n)                 spr &amp;= ~BIT(n)//mtspr(spr,mfspr(spr) &amp; ~(1 &lt;&lt; n))
+
+
+
+#define init_poweron_clk() do { SFR_CLK_CON2 |= BIT(0); SFR_CLK_CON0 &amp;= ~(BIT(0)|BIT(1)); } while (0) //rc2M
+
+#define __LGIE_DIS__()              __disable_irq()
+#define __LGIE_EN__()               __enable_irq()
+#define __HGIE_DIS__()              __disable_irq()
+#define __HGIE_EN__()               __enable_irq()
+#define __intvct_mask()             
+#define __intvct_sram()   
+#define __intvct_adr__(x)          
+
+
+
+#define CPU_IBUS_ADDR_FLAG              0x00000000
+#define CPU_DBUS_ADDR_FLAG              0x40000000
+#define CPU_NOCACHE_ADDR_FLAG           0x20000000
+#define CPU_RESERVE_ADDR_FLAG           0x10000000
+
+#define CPU_WR_ADDR_MASK                CPU_DBUS_ADDR_FLAG
+#define CPU_WR_ADDRH_MASK               CPU_DBUS_ADDR_FLAG
+
+
+
+
+#define mfspr(spr)           (spr)
+#define mtspr(spr,val)       do{spr = val;}while(0)
+
+
+#ifndef __ASSEMBLER__
+extern u32 _flash_base, _psram_base, _uram_base;
+extern u32 _psram_remian_addr, __psram_remain_size;
+extern u32 __bss_start, __bss_end;
+extern u32 __sram_start, __sram_remian_addr, __sram_remain_size;
+extern u32 __uram_remian_addr, __uram_remain_size;
+extern u32 __lram_remian_addr, __lram_remain_size;
+
+extern u32 _res_sensor_header_item_start, _res_sensor_header_item_end;
+extern u32 _sensor_resource_start_addr, _res_sensor_header_len;
+extern u32 _res_save_start_addr, _res_save_len;
+
+extern u32 __mp3_text_start, __mp3_text_len, __mp3_text_addr;
+extern u32 __mp3_code_start, __mp3_code_len, __mp3_code_addr;
+extern u32 __nes_text_start, __nes_text_len, __nes_text_addr;
+extern u32 __nes_code_start, __nes_code_len, __nes_code_addr;
+extern u32 __nes_data_start, __nes_data_end;
+#endif
+
+
+
+
+
+#endif
+
+</code></pre></details><details><summary>user_config_tab.c · 查看源码</summary><pre><code>/******************** (C) COPYRIGHT 2023 HX ************************
+* File Name          :
+* Author             : 
+* Version            : v1
+* Date               : 08/24/2023
+* Description        : 
+***************************************************************************/
+#include &quot;../../app_common/inc/app_api.h&quot;
+
+ALIGNED(4) const USER_CFG_TAB_T user_cfg_tab[] =
+{
+	{ CONFIG_ID_YEAR,             2025},
+	{ CONFIG_ID_MONTH,            1},
+	{ CONFIG_ID_MDAY,             1},
+	{ CONFIG_ID_WDAY,             4},
+	{ CONFIG_ID_HOUR,             0},
+	{ CONFIG_ID_MIN,              0},
+	{ CONFIG_ID_SEC,              0},
+	{ CONFIG_ID_LANGUAGE,         R_ID_STR_LAN_SCHINESE},
+	{ CONFIG_ID_AUTOOFF,          R_ID_STR_COM_OFF},
+	{ CONFIG_ID_SCREENSAVE,       R_ID_STR_COM_OFF},
+	{ CONFIG_ID_FREQUNCY,         R_ID_STR_COM_50HZ},
+	{ CONFIG_ID_ROTATE,           R_ID_STR_COM_OFF},
+	{ CONFIG_ID_FILLIGHT,         R_ID_STR_COM_OFF},
+	{ CONFIG_ID_RESOLUTION,       R_ID_STR_RES_FHD},
+	{ CONFIG_ID_TIMESTAMP,        R_ID_STR_COM_ON},
+	{ CONFIG_ID_MOTIONDECTION,    R_ID_STR_COM_OFF},
+	{ CONFIG_ID_PARKMODE,         R_ID_STR_COM_OFF},
+	{ CONFIG_ID_GSENSOR,          R_ID_STR_COM_MIDDLE},
+	{ CONFIG_ID_KEYSOUND,         R_ID_STR_COM_ON},
+	{ CONFIG_ID_IR_LED,           R_ID_STR_COM_OFF},
+	{ CONFIG_ID_LOOPTIME,         R_ID_STR_TIM_3MIN},
+	{ CONFIG_ID_AUDIOREC,         R_ID_STR_COM_ON},
+	{ CONFIG_ID_EV,               R_ID_STR_COM_P0_0},
+	{ CONFIG_ID_WBLANCE,          R_ID_STR_ISP_AUTO},
+	{ CONFIG_ID_PRESLUTION,       R_ID_STR_RES_48M},
+	{ CONFIG_ID_PFASTVIEW,        R_ID_STR_COM_OFF},
+	{ CONFIG_ID_PTIMESTRAMP,      R_ID_STR_COM_ON},
+	{ CONFIG_ID_PEV,              R_ID_STR_COM_P0_0},
+	//{ CONFIG_ID_VOLUME,           R_ID_STR_COM_LOW},
+	{ CONFIG_ID_THUMBNAIL,        R_ID_STR_COM_ON},
+	{ CONFIG_ID_GSENSORMODE,      R_ID_STR_COM_ON},
+
+	{ CONFIG_ID_SYSTEM_VOLUME,	  R_ID_STR_COM_VALUE_15},  //0~15
+	{ CONFIG_ID_SREEN_BRIGHT,	  R_ID_STR_COM_VALUE_8}, //max R_ID_STR_COM_VALUE_8
+	{ CONFIG_ID_CAPTURE_TIME,	  R_ID_STR_COM_OFF/*R_ID_STR_TIM_5SEC*/},
+	{ CONFIG_ID_MAX,			  R_STR_MAX}
+};
+ 
+BOOT_DATA_KEPT_SECTION 
+HARDWARE_SETUP_T hardware_setup = {
+	.sys_clk				= APB_CLK,
+	.pll_clk				= PLL_CLK,
+	.pll1_clk				= PLL1_CLK, 
+	.psram_clk_src			= PSRAM_CLK_SRC_SEL,
+	.psram_ddr_clk			= PSRAM_PLL_DDR_CLK,//只能PLL_CLK或PLL1_CLK的整数分频
+	.psram_type_sel         = PSRAM_CURRENT_TYPE_SEL,
+	.use_xosc				= USER_USE_XOSC,
+	.use_vddcore            = USER_USE_VDDCORE,
+	.boot_spiflash_div		= SYS_SPI_BAUD,//((PLL_CLK/2) / (BOOT_SPI_BAUDRATE) - 1),
+	.i2L_busrt15            = 1, //1: CSI TO LCD DMA use burst15, will speed up
+	.i2J_busrt15            = 1, //1: CSI TO JPG DMA use burst15, will speed up; stride should aligned 64
+	.i2W_busrt15            = 1, //1: CSI TO Wifi DMA use burst15, will speed up; stride should aligned 64
+
+	.uart_baudrate			= USER_UART_BAUDRATE,
+	.uart_tx_pos			= HAL_CFG_EN_DBG ? USER_UART_TX_POS:UART0_POS_NONE,
+	.uart_rx_pos			= USER_UART_RX_POS,
+	.dmaUart_baudrate       = USER_DMAUART_BAUDRATE,
+	.dmaUart_tx_pos         = USER_DMAUART_TX_POS,
+	.dmaUart_rx_pos         = USER_DMAUART_RX_POS,
+	.led_en					= USER_USE_LED,
+	.led_valid				= USER_LED_VALID,
+	.led_epin               = USER_LED_EPIN,
+
+	.video_dis_rotate		= 0,//1：可以省掉VIDEO ROTATE的buf，节省内存使用；但是对于大屏可能菜单刷新速度会慢一些,也可能出现带宽不足的问题。
+								//同时屏的scan_mode只能是 LCD_DISPLAY_ROTATE_0/LCD_DISPLAY_ROTATE_90/LCD_DISPLAY_ROTATE_180/LCD_DISPLAY_ROTATE_270/LCD_DISPLAY_V_MIRROR/LCD_DISPLAY_H_MIRROR
+								
+	.ui_dis_rotate			= 1,//1：可以省掉UI ROTATE的buf，节省内存使用；但是对于大屏可能菜单刷新速度会慢一些
+	.lcd_lzo_mode			= 1, //0:default mem size, 1~7: add n/8 size
+	.lcd_ui_frame_reduce    = 0,//配置为 1: 可以节省一个 FTYPE_UI_DISPLAY framebuf，即用2个。配置为0 ： 默认使用3个 FTYPE_UI_DISPLAY framebuf
+
+	.ui_need_softrotate		= 0,
+	.lcd_pos				= LCD_MAP_POS,
+	.lcd_video_rotate_mode	= LCDSHOW_VIDEO_ROTATE_MORE_MODE,
+	.lcd_ui_rotate_mode		= LCDSHOW_UI_ROTATE_MORE_MODE,
+	.lcd_ratio_mode			= (LCDSHOW_RATIO_BY_SENSOR == LCD_RATIO_MAKE(0xff, 0xff)) ? LCD_RATIO_MAKE(0, 0) : LCDSHOW_RATIO_CFG,
+	.lcd_ratio_mode_cfg		= (LCDSHOW_RATIO_BY_SENSOR == LCD_RATIO_MAKE(0xff, 0xff)) ? LCD_RATIO_MAKE(0, 0) : LCDSHOW_RATIO_CFG,
+	.lcd_backlight_epin		= LCD_BACKLIGHT_EPIN,
+	.lcd_spi_cs_epin		= LCD_SPI_CS_EPIN,
+	.lcd_spi_clk_epin		= LCD_SPI_CLK_EPIN,
+	.lcd_spi_data_epin		= LCD_SPI_DAT_EPIN,
+	.lcd_mcu_rs_epin		= LCD_MCU_RS_EPIN,
+	.lcd_driver_res			= -1,//R_ID_BIN_hx350x_LCD_DRIVER,
+	.lcd_first_drop			= FUN_CMOS_SENSOR_FIRST_DROP,
+	.lcd_bk_ctrl			= LCD_SREENLIGHT_CTRL,
+	.lcd_bk_pwn_timer		= LCD_SREENLIGHT_PWN_TIMER,
+	.lcd_bk_pwn_ch			= LCD_SREENLIGHT_PWN_CH,
+
+	
+	.cmos_sensor_en			= USER_USE_CMOS_SENSOR,
+	.cmos_sensor_pos		= CMOS_SENSOR_POS,
+	.cmos_sensor_iocfg      = CMOS_SENSOR_IO_CFG,
+	.cmos_sensor_iic_pos	= CMOS_SENSOR_IIC_POS,
+	.cmos_sensor_iic_soft_delay		= CMOS_SENSOR_IIC_SOFT_DELAY,
+	.cmos_sensor_iic_soft_scl_epin	= CMOS_SENSOR_IIC_SOFT_SCL_EPIN,
+	.cmos_sensor_iic_soft_sda_epin	= CMOS_SENSOR_IIC_SOFT_SDA_EPIN,
+	.cmos_sensor_iic_baudrate		= CMOS_SENSOR_IIC_BAUDRATE,
+	.cmos_sensor_reset_ctrl_en		= CMOS_SENSOR_RESET_CTRL_EN,
+	.cmos_sensor_pwdn_ctrl_en		= CMOS_SENSOR_PWDN_CTRL_EN,
+	.cmos_sensor_switch_en			= CMOS_SENSOR_SWITCH_EN,
+	.cmos_sensor_sel				= CMOS_SENSOR_DEFAULT_SEL,
+
+	.cmos_sensor1_reset_valid		= CMOS_SENSOR1_RESET_VALID,
+	.cmos_sensor1_reset_epin		= CMOS_SENSOR1_RESET_EPIN,
+
+	.cmos_sensor1_pwdn_valid		= CMOS_SENSOR1_PWDN_VALID,
+	.cmos_sensor1_pwdn_epin			= CMOS_SENSOR1_PWDN_EPIN,
+
+	.cmos_sensor2_reset_valid		= CMOS_SENSOR2_RESET_VALID,
+	.cmos_sensor2_reset_epin		= CMOS_SENSOR2_RESET_EPIN,
+
+	.cmos_sensor2_pwdn_valid		= CMOS_SENSOR2_PWDN_VALID,
+	.cmos_sensor2_pwdn_epin			= CMOS_SENSOR2_PWDN_EPIN,
+	
+
+
+
+	.adkey_en				= USER_USE_ADKEY,
+	.adkey_pos				= ADKEY_POS,
+	.pwrkey_use_adc			= POWERKEY_USE_ADC,
+	.pwrkey_valid			= POWERKEY_VALID,
+	.adkey_epin				= ADKEY_EPIN,
+	.pwrkey_epin			= POWERKEY_EPIN,
+
+	.adkey_num				= ADKEY_NUM,
+	.adkey_value_range		= ADKEY_VALUE_RANGE,
+	.adkey_use_inner_10k	= ADKEY_USE_INNER_PULLUP_10K,
+	.adkey_pullup_resistance= ADKEY_OUT_PULLUP_RESISTANCE,
+	.adkey_tab				= {
+#if ADKEY_NUM
+		{ADKEY_1_RESITANCE, 	ADKEY_1_TYPE, 	ADKEY_1_LONGTYPE, 	ADKEY_1_LONGKEYTIME},
+	#if ADKEY_NUM &gt; 1
+		{ADKEY_2_RESITANCE, 	ADKEY_2_TYPE, 	ADKEY_2_LONGTYPE, 	ADKEY_2_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 2
+		{ADKEY_3_RESITANCE, 	ADKEY_3_TYPE, 	ADKEY_3_LONGTYPE, 	ADKEY_3_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 3
+		{ADKEY_4_RESITANCE, 	ADKEY_4_TYPE, 	ADKEY_4_LONGTYPE, 	ADKEY_4_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 4	
+		{ADKEY_5_RESITANCE, 	ADKEY_5_TYPE, 	ADKEY_5_LONGTYPE, 	ADKEY_5_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 5		
+		{ADKEY_6_RESITANCE, 	ADKEY_6_TYPE, 	ADKEY_6_LONGTYPE, 	ADKEY_6_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 6
+		{ADKEY_7_RESITANCE, 	ADKEY_7_TYPE, 	ADKEY_7_LONGTYPE, 	ADKEY_7_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 7
+		{ADKEY_8_RESITANCE, 	ADKEY_8_TYPE, 	ADKEY_8_LONGTYPE, 	ADKEY_8_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 8
+		{ADKEY_9_RESITANCE, 	ADKEY_9_TYPE, 	ADKEY_9_LONGTYPE, 	ADKEY_9_LONGKEYTIME},
+	#endif
+	#if ADKEY_NUM &gt; 9
+		{ADKEY_10_RESITANCE, 	ADKEY_10_TYPE, 	ADKEY_10_LONGTYPE, 	ADKEY_10_LONGKEYTIME},
+	#endif
+#endif
+	},
+	.sdcard_timeout			= (DEV_SDC_TIMEOUT)?((APB_CLK/1000)*DEV_SDC_TIMEOUT):((APB_CLK/1000)*1000),
+	.sdcard_en				= USER_USE_SDCARD,
+	.sdcard_ctrl_sel		= SDCARD_CTRL,
+	.sdcard_pos				= SDCARD_POS,
+	.sdcard_bus_width		= SDCARD_BUS_WIDTH,
+	.ir_led_en				= USER_USE_IR,
+	.ir_led_epin			= IR_LED_EPIN,
+
+	.usb_dev_en				= USER_USE_USB_DEV,
+	//USB HOST
+	.usb_host_en			= USER_USE_USB_HOST,
+	.usb_host_support_cnt	= USER_USE_USB_HOST ? (USB_HOST_SUPPORT_CH &gt; 2 ? 2 : USB_HOST_SUPPORT_CH) : 0,
+	.test_pattern			= NONE_TEST_PATTERN,
+	.usb_host_ch 			= {
+		{
+			.ch				= (USER_USE_USB_HOST == 0 || USB_HOST_SUPPORT_CH &lt;= 0) ? (USB_CH_NONE) : (USB_HOST0_CH),
+			.pwr_io			= USB_HOST0_POWER_IO,
+			.dect_epin 		= USB_HOST0_DET_EPIN,
+			.astern_check 	= 0,
+		},
+		{
+			.ch				= (USER_USE_USB_HOST == 0 || USB_HOST_SUPPORT_CH &lt;= 1) ? (USB_CH_NONE) : (USB_HOST1_CH),
+			.pwr_io			= USB_HOST1_POWER_IO,
+			.dect_epin 		= USB_HOST1_DET_EPIN,
+			.astern_check 	= 0,
+		},
+	},
+
+
+	.gsensor_en				= USER_USE_GSENSOR,
+	.gsensor_iic_pos		= GSENSOR_IIC_POS,
+	.battery_en				= USER_USE_BATTERY,
+	.battery_pos			= BATTERY_ADC_CH,
+	.battery_up_res			= BATTERY_UP_RESITANCE,
+	.battery_down_res		= BATTERY_DOWN_RESITANCE,
+	//spi1
+	.spi1_baudrate          = SPI1_BAURATE,
+	.spi1_pos				= SPI1_POS,
+	.spi1_mode				= SPI1_MODE,
+	.spi1_busmode			= SPI1_BUS_MODE,
+	.spi1_clk_idle			= SPI1_CLK_IDLE,
+	.spi1_sample_edge		= SPI1_SAMPLE_EDGE,
+	
+	.boot_uart_en			= BOOT_UART_DEBG,
+
+	.sensor_filter_en       = FUN_SENSOR_FILTER_EN,
+	.sensor_filter_type		= FUN_SENSOR_FILTER_DEAULT,
+	.sensor_ratio_cfg		= LCDSHOW_RATIO_BY_SENSOR,
+
+	// touchpanel
+	.tp_en					= TOUCHPANEL_EN,
+	.tp_reset_en			= TOUCHPANEL_RESET_EN,
+	.tp_reset_valid			= TOUCHPANEL_RESET_VALID,
+	.tp_iic_delay			= (APB_CLK/TOUCHPANEL_IIC_BAUDRATE)/(30),
+	.tp_reset_epin			= TOUCHPANEL_RESET_EPIN,
+	.tp_iic_scl_epin		= TOUCHPANEL_IIC_SCL_EPIN,
+	.tp_iic_sda_epin		= TOUCHPANEL_IIC_SDA_EPIN,
+
+};
+
+PSRAM_DATA_SECTION 
+USER_HARDWARE_SETUP_T user_hardware_setup = {
+#if ((LCD_TAG_SELECT != LCD_DRIVER_TEST) &amp;&amp; (LCD_ALT_TAG_SELECT != LCD_ALT_NONE))
+	.lcd_switch_en                 = LCD_SWITCH_EN,
+	.lcd_cur_sel                   = LCD_DEFAULT_SEL,
+#else
+	.lcd_switch_en                 = 0,
+	.lcd_cur_sel                   = 0,
+#endif
+	.lcd_pos                       = {LCD_MAP_POS,             LCD_ALT_MAP_POS},
+	.lcd_cs_valid                  = {LCD_CS_VALID,            LCD_ALT_CS_VALID},
+	.lcd_cs_epin                   = {LCD_CS_EPIN,             LCD_ALT_CS_EPIN},
+	.lcd_backlight_epin            = {LCD_BACKLIGHT_EPIN,      LCD_ALT_BACKLIGHT_EPIN},
+	.lcd_spi_cs_epin               = {LCD_SPI_CS_EPIN,         LCD_ALT_SPI_CS_EPIN},
+	.lcd_spi_clk_epin              = {LCD_SPI_CLK_EPIN,        LCD_ALT_SPI_CLK_EPIN},
+	.lcd_spi_data_epin             = {LCD_SPI_DAT_EPIN,        LCD_ALT_SPI_DAT_EPIN},
+	.lcd_mcu_rs_epin               = {LCD_MCU_RS_EPIN,         LCD_ALT_MCU_RS_EPIN},
+	.lcd_bk_ctrl                   = {LCD_SREENLIGHT_CTRL,     LCD_ALT_SREENLIGHT_CTRL},
+	.lcd_bk_pwn_timer              = {LCD_SREENLIGHT_PWN_TIMER,LCD_ALT_SREENLIGHT_PWN_TIMER},
+	.lcd_bk_pwn_ch                 = {LCD_SREENLIGHT_PWN_CH,   LCD_ALT_SREENLIGHT_PWN_CH}, 
+
+};</code></pre></details></main></body></html>

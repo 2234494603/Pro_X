@@ -1,0 +1,2856 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="JBM640 两端重连优化实录。用两轮串口日志定位连接页误拆、旧授权缺失与网络队列等待，核对两端源码及一秒目标的测试方法。">
+<title>JBM640 屏幕与摄像头重连优化复盘 · 图解版</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f3f5f9;
+  --surface: #ffffff;
+  --ink: #14213a;
+  --muted: #475773;
+  --line: #dce3ed;
+  --purple: #5133ac;
+  --violet: #6945ce;
+  --lilac: #efeaff;
+  --teal: #086654;
+  --mint: #e0f6ef;
+  --navy: #101832;
+  --amber: #815600;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1.6rem; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.78 "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif; }
+a { color: var(--purple); text-underline-offset: .25em; overflow-wrap: anywhere; }
+a:focus-visible { outline: 2px solid var(--violet); outline-offset: 4px; border-radius: 2px; }
+code, .mono { font-family: Consolas, "SFMono-Regular", monospace; }
+code { font-size: .91em; background: #eef0f7; border-radius: .3em; padding: .08em .28em; overflow-wrap: anywhere; }
+pre { padding: 1rem; background: #eff2f9; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: .5rem; }
+pre code { background: none; padding: 0; }
+.source-block { max-width: 100%; overflow-x: auto; white-space: pre; overflow-wrap: normal; line-height: 1.55; border-left: 3px solid var(--violet); }
+.source-block:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.source-block code { overflow-wrap: normal; tab-size: 4; }
+.source-ref { color: var(--muted); font-size: .88rem; }
+.prompt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .85rem; }
+.prompt-copy { font: inherit; font-size: .9rem; color: var(--purple); background: var(--lilac); border: 1px solid var(--line); border-radius: .4rem; padding: .3rem .7rem; cursor: pointer; }
+.prompt-copy:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+#copy-codex-prompt-status { color: var(--muted); font-size: .88rem; }
+.prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-text code { font-family: inherit; font-size: .94rem; overflow-wrap: anywhere; }
+.source-details { margin-block: .9rem 1.2rem; border: 1px solid var(--line); border-radius: .5rem; padding: .45rem .75rem; }
+.source-details summary { font-size: .95rem; font-weight: 650; overflow-wrap: anywhere; }
+.function-ref { font-weight: 600; }
+.function-location { color: var(--muted); font-size: .82rem; font-weight: 400; }
+.function-definition pre:target { outline: 2px solid var(--violet); outline-offset: 2px; }
+.axis-guide dt { margin-top: .55rem; font-weight: 650; }
+.axis-guide dd { margin: .15rem 0 .55rem .9rem; }
+.axis-example td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.skip { position: absolute; inset: .5rem auto auto .5rem; z-index: 2; background: white; padding: .3rem .7rem; transform: translateY(-150%); }
+.skip:focus { transform: none; }
+.frame { width: min(100% - 3rem, 1120px); margin-inline: auto; }
+.hero { color: #f2f5ff; background:
+  radial-gradient(ellipse at 84% 20%, #35245b 0%, transparent 52%),
+  linear-gradient(118deg, #0b1428, #172045);
+  padding: clamp(2.4rem, 6vw, 5rem) 0 2.6rem; border-bottom: 3px solid #9b83fa; }
+.kicker { color: #c6bef6; letter-spacing: .12em; font-size: .76rem; }
+.hero h1 { font-size: clamp(1.85rem, 4.8vw, 3.75rem); font-weight: 750; line-height: 1.23; margin: .5rem 0 1rem; letter-spacing: -.025em; }
+.hero p { color: #d0d9ee; max-width: 68ch; margin: .3rem 0 0; }
+.hero-stats { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(.6rem, 3vw, 2rem); margin: 1.7rem 0 1.1rem; }
+.hero-stats div { display: grid; gap: .15rem; min-width: 0; }
+.hero-stats strong { font-size: clamp(2.05rem, 6vw, 4.6rem); line-height: 1; letter-spacing: -.055em; }
+.hero-stats div:last-child strong { color: #aef7dc; }
+.hero-stats small { font-size: .8rem; letter-spacing: 0; color: #d0d9ee; }
+.hero-arrow { color: #b6a5f8; font-size: clamp(1.2rem, 3vw, 2.05rem); }
+.layout { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 2.1rem; align-items: start; padding-block: 2rem 4rem; }
+nav { position: sticky; top: 1rem; border-left: 1px solid var(--line); padding: .35rem 0 .35rem .9rem; font-size: .9rem; }
+nav strong { display: block; margin-bottom: .6rem; font-size: .8rem; color: var(--muted); }
+nav a { display: block; margin-block: .2rem; padding: .3rem .55rem; text-decoration: none; color: var(--ink); border-radius: .35rem; }
+nav a:hover { background: var(--lilac); color: var(--purple); }
+nav .diagram-nav { margin: .55rem 0; padding-left: .65rem; border-left: 1px solid var(--line); font-size: .84rem; }
+article { min-width: 0; background: var(--surface); padding: clamp(1rem, 3vw, 2.8rem); border: 1px solid var(--line); border-radius: 1rem; }
+article h2 { margin: 2.2rem 0 1.25rem; padding-block: .6rem; border-bottom: 2px solid var(--line); font-size: clamp(1.28rem, 2.6vw, 1.85rem); line-height: 1.45; }
+article h2:first-child { margin-top: 0; padding-top: 0; }
+article h3 { font-size: 1.2rem; margin: 2.05rem 0 .75rem; line-height: 1.48; }
+article h4 { font-size: 1.02rem; margin: 1.3rem 0 .5rem; }
+article h5, article h6 { font-size: .97rem; margin: 1.05rem 0 .5rem; }
+article p { margin: .64rem 0; }
+article a { overflow-wrap: anywhere; }
+.table-wrap { overflow: auto; margin-block: .8rem 1.35rem; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; line-height: 1.55; }
+th, td { padding: .6rem .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #f0f3f9; }
+td:first-child { min-width: 7.2rem; overflow-wrap: anywhere; }
+caption { text-align: left; margin-bottom: .4rem; }
+figure.diagram { margin: 1.25rem 0 1.6rem; padding: clamp(.85rem, 2.5vw, 1.5rem); border: 1px solid #d8ddeb; border-radius: .75rem; background: #f8f9fe; }
+figure.diagram figcaption { font-size: 1.06rem; font-weight: 700; line-height: 1.45; margin-bottom: 1rem; }
+figure.diagram figcaption .figure-number { font-size: .73rem; color: var(--purple); border-bottom: 1px solid #b7a9ea; letter-spacing: .055em; margin-right: .55rem; vertical-align: .12em; padding-bottom: .11em; white-space: nowrap; }
+figure.diagram .note { font-size: .85rem; color: var(--muted); margin: .85rem 0 0; line-height: 1.6; }
+.stat-bars { display: grid; gap: .55rem; font-size: .88rem; }
+.bar-label { display: flex; gap: .45rem .7rem; justify-content: space-between; flex-wrap: wrap; }
+.bar-label strong { font-variant-numeric: tabular-nums; }
+.track { height: .65rem; border-radius: 1rem; background: #e4e8f3; overflow: hidden; }
+.fill { width: var(--w, 100%); height: 100%; border-radius: inherit; background: #7785aa; }
+.fill.after { background: var(--teal); }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.compare h3, .compare h4 { margin: 0 0 .6rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); padding: .8rem .95rem; border-radius: .5rem; min-width: 0; }
+.panel strong { display: block; line-height: 1.44; }
+.panel small { display: block; color: var(--muted); line-height: 1.5; margin-top: .28rem; }
+.flow { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+.flow li { position: relative; padding: .55rem .5rem; border-top: 3px solid var(--violet); background: var(--lilac); border-radius: .35rem; min-width: 0; font-size: .88rem; line-height: 1.42; }
+.flow li small { display: block; color: var(--muted); margin-top: .35rem; }
+.flow li + li::before { content: "→"; font-size: .9rem; font-weight: 700; color: var(--purple); position: absolute; inset: 43% auto auto -.87rem; }
+.source-stack { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; margin: .65rem 0 .25rem; }
+.source-stack li { border: 1px solid #c9bdf0; background: var(--lilac); padding: .15rem .46rem; border-radius: .3rem; font-size: .82rem; }
+.arrow-line { color: var(--purple); font-weight: 650; font-size: .88rem; margin-block: .55rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .32rem 1rem; font-size: .83rem; margin: .55rem 0 0; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: .77em; height: .77em; vertical-align: .015em; margin-right: .37em; border-radius: .15em; background: var(--swatch); }
+.lane { display: grid; grid-template-columns: 4.1rem minmax(0,1fr); gap: .55rem; align-items: center; }
+.lane + .lane { margin-top: .75rem; }
+.lane strong { color: var(--purple); }
+.lane .sequence { display: flex; flex-wrap: wrap; gap: .32rem; align-items: center; padding: .6rem .75rem; border-radius: .35rem; background: var(--lilac); line-height: 1.6; }
+.lane:last-of-type .sequence { background: var(--mint); }
+.sep { color: #6444b9; }
+@media (max-width: 850px) {
+ .layout { grid-template-columns: minmax(0, 1fr); gap: .85rem; padding-top: .85rem; }
+ nav { position: static; border: 0; padding: .3rem 0; }
+ nav a { display: inline-block; }
+ nav strong { display: inline; margin-right: .3rem; }
+ nav .diagram-nav { display: inline; margin: 0; padding: 0; border: 0; }
+}
+@media (max-width: 575px) {
+ .frame { width: calc(100% - 1.2rem); }
+ .hero { padding-inline: .45rem; }
+ .layout { padding-bottom: 1.5rem; }
+ .flow { grid-template-columns: minmax(0,1fr); gap: .85rem; }
+ .flow li + li::before { content: "↓"; inset: -1rem auto auto .5rem; }
+ .compare, .buffer-steps { grid-template-columns: minmax(0, 1fr); }
+ .buffer-steps .gridboard { max-width: 14rem; }
+ .dial { width: min(100%, 8rem); }
+ .lane { grid-template-columns: minmax(0,1fr); gap: .2rem; }
+ .hero-stats small { max-width: 11ch; overflow-wrap: anywhere; }
+}
+@media print {
+ body { background: white; font-size: 11pt; }
+ .frame { width: 100%; }
+ .hero { background: white; color: var(--ink); padding: .2rem 0 .7rem; border-bottom: 1px solid var(--line); }
+ .hero p, .kicker, .hero-stats small, .hero-stats div:last-child strong { color: var(--ink); }
+ .hero h1 { font-size: 24pt; }
+ .hero-stats strong { font-size: 22pt; }
+ .layout { display: block; padding: 0; }
+ nav, .skip { display: none; }
+ article { padding: 0; border: none; }
+ figure.diagram { break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+ .source-block { white-space: pre-wrap; overflow-wrap: anywhere; }
+ .source-block code { overflow-wrap: anywhere; }
+ h2, h3, h4, h5, h6 { break-after: avoid; }
+}
+[hidden]{display:none!important}
+button,input {font:inherit}
+button:focus-visible,input:focus-visible,summary:focus-visible,.table-wrap:focus-visible{outline:3px solid #7857d5;outline-offset:3px}
+.hero .frame{position:relative}
+.hero h1{margin-top:.72rem}
+.hero-stats{margin-top:1.6rem}
+.hero-stats strong{font-size:clamp(2.2rem,6.1vw,4.3rem);letter-spacing:-.035em}
+.hero p{max-width:47rem}
+.hero .hero-stats small{font-size:.87rem;max-width:none}
+nav{max-height:calc(100vh - 2rem);overflow:auto;scrollbar-width:thin}
+nav a{line-height:1.47}
+nav a[aria-current]{color:var(--purple);background:var(--lilac);font-weight:650}
+article h2,article h3,figcaption{text-wrap:pretty}
+article h2{color:#182443}
+article p,article li{overflow-wrap:anywhere}
+article>p strong{color:#24335a}
+article pre:not(.source-block){font-size:.94rem;line-height:1.6}
+article pre:not(.source-block) code{overflow-wrap:anywhere}
+article a code{font-weight:600}
+.jump{font-size:.86rem;margin:.5rem 0 1.5rem;line-height:2.2}
+.jump a{display:inline-block}
+ul,ol{padding-left:1.35rem}
+li+li{margin-top:.45rem}
+.flow li+li{margin-top:0}
+.frame,article,.layout,td,th{min-width:0}
+table{font-variant-numeric:tabular-nums}
+th,td{overflow-wrap:anywhere}
+td:first-child{min-width:5.4rem}
+.table-wrap{border-radius:.45rem}
+.table-wrap.wide td,.table-wrap.wide th{white-space:nowrap;min-width:0;padding:.52rem .45rem}
+.table-wrap.wide table{min-width:39rem}
+.table-wrap.wide tr.hi td{background:#fff4e9;font-weight:650}
+.table-wrap.wide tr.goodref td{background:#f2eeff}
+.table-wrap tbody tr:hover td{background:#f6f4ff}
+.shelf{color:var(--purple);padding-top:.25rem}
+.shelf code{font-weight:400;margin-left:.4rem}
+.source-details{margin:.5rem 0;scroll-margin-top:.45rem}
+.source-details[open]{background:#fafaff}
+.source-details summary{cursor:pointer}
+.source-details summary code{color:var(--purple)}
+.source-details summary span{display:block;margin:.2rem 0 .25rem 1.18rem;line-height:1.4}
+.source-details summary::marker{color:var(--purple)}
+.source-details:target{box-shadow:0 0 0 2px #8264d7}
+.source-block:not(.prompt-text){max-height:65vh;font-size:.91rem}
+.source-ref{overflow-wrap:anywhere;margin:.4rem 0;line-height:1.5}
+.return{font-size:.83rem}
+.index-tools{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center;font-size:.9rem}
+.index-tools input{min-width:8rem;flex:1 1 13rem;border:1px solid #b9c0d5;border-radius:.35rem;padding:.35rem .6rem;color:inherit}
+.index-tools .prompt-copy{font-size:.88rem}
+.legend{line-height:1.6;margin:.55rem 0 .8rem}
+.flow{margin:.65rem 0 1rem}
+.flow+ .compare{margin:1rem 0 .4rem}
+.flow li strong{color:#422a94}
+.panel small{font-size:.88rem}
+.meter{display:flex;position:relative;background:#e5e9f5;border-radius:.24rem;height:1.07rem}
+.meter i:first-child{border-radius:.24rem 0 0 .24rem}
+.meter i:last-child{border-radius:0 .24rem .24rem 0}
+.bar-row{display:grid;grid-template-columns:2.1rem minmax(0,1fr) 5.5rem;gap:.55rem;align-items:center;padding:.34rem .46rem;width:100%;font-size:.88rem;text-align:left;line-height:1.5;background:none;color:inherit;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.bar-row>span:last-child{text-align:right;white-space:nowrap}
+button.bar-row{cursor:pointer;border-radius:.36rem}
+button.bar-row:hover{background:#eeedfa}
+button.bar-row[aria-pressed=true]{background:white;border-color:#bfb0ec;color:var(--purple);font-weight:650}
+#sample-view{background:white;border:1px solid var(--line);border-radius:.48rem;margin:.82rem 0 .3rem;padding:.85rem}
+.sample p{font-size:.87rem;line-height:1.6;margin:.64rem 0 0;color:var(--muted)}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem;text-align:center}
+.ticks small,.ticks strong{display:block}
+.ticks small{font-size:.78rem;color:var(--muted)}
+.ticks strong{font-size:1.03rem;font-variant-numeric:tabular-nums}
+.ticks>div:last-child strong{color:var(--teal)}
+.label{color:var(--muted);font-weight:650;font-size:.84rem;margin:.6rem 0}
+.lane{grid-template-columns:4rem minmax(0,1fr);font-size:.88rem}
+.lane-set+.lane-set{margin-top:1.1rem;padding-top:.45rem;border-top:1px solid var(--line)}
+.lane .sequence{gap:.35rem .48rem;background:#eef0f9}
+.lane .sequence span:not(.sep){font-size:.87rem}
+.steps{list-style:none;padding:0;margin:.3rem 0}
+.steps li{display:grid;position:relative;margin:0;grid-template-columns:5.5rem minmax(0,1fr);gap:1.8rem;font-size:.9rem;line-height:1.55}
+.steps li div{padding-bottom:.85rem}
+.steps li:last-child div{padding-bottom:0}
+.steps li time{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;color:#5c47ad}
+.steps li span{display:block;color:var(--muted);font-size:.86rem}
+.steps li::before{content:'';position:absolute;top:.35rem;bottom:-.45rem;left:6.35rem;width:2px;background:#d2d5ed}
+.steps li:last-child::before{display:none}
+.steps li::after{content:'';position:absolute;top:.42rem;left:6.08rem;width:.66rem;height:.66rem;border-radius:50%;background:var(--violet)}
+.steps li.warn::after{background:#ba612b}
+.steps li.warn b,.steps li.warn time{color:#92410f}
+.steps li.ok::after{background:var(--teal)}
+.steps li.ok b,.steps li.ok time{color:var(--teal)}
+.gate{border-left:3px solid #bf672f;margin:1rem 0;padding:.6rem .75rem;background:#fff2e8;color:#733817;font-size:.91rem}
+.gate span{display:block;font-size:.85rem}
+.drop b,.drop>span:last-child{color:var(--teal);font-weight:650}
+.drop.slow b,.drop.slow>span:last-child{color:#944015}
+.drop .meter:after{content:'';position:absolute;left:66.6667%;top:-.45rem;bottom:-.45rem;border-left:1.5px dashed #303553}
+.axis{font-size:.78rem;color:var(--muted)}
+.axis>span:nth-child(2){display:flex;justify-content:space-between;position:relative}
+.axis i{font-style:normal}
+.axis i:nth-child(2){position:absolute;left:66.6667%;transform:translateX(-50%);font-weight:650}
+.dhcp .meter{height:1.8rem}
+.callout{display:flex;align-items:center;gap:1rem;border-top:1px solid var(--line);padding-top:1rem;line-height:1.6}
+.callout b{font-size:1.95rem;line-height:1;color:var(--purple)}
+.callout span{font-size:.88rem}
+.delay-origin{display:flex;align-items:center;justify-content:center;gap:.6rem .8rem;flex-wrap:wrap;background:var(--lilac);font-size:.9rem;border-radius:.4rem;padding:.55rem}
+.delay-origin span{color:#5033a7;font-weight:700}
+.branch{border:solid #b7a9ea;border-width:1.5px 1.5px 0;height:1rem;position:relative;width:50%;margin:1rem auto 0}
+.branch:before{content:'';position:absolute;width:1px;height:1rem;bottom:100%;left:50%;background:#b7a9ea}
+@media(max-width:850px){nav{max-height:none}nav .diagram-nav a{font-size:.83rem}}
+@media(max-width:575px){
+ .ticks{grid-template-columns:repeat(3,1fr)}
+ .bar-row{padding:.32rem .2rem;grid-template-columns:1.65rem minmax(0,1fr) 4.7rem;font-size:.79rem;gap:.28rem}
+ .lane{grid-template-columns:minmax(0,1fr)}
+ .branch{visibility:hidden;height:.3rem;margin-top:.25rem}
+ .callout{flex-direction:column;align-items:start}
+ .hero .hero-stats small{font-size:.75rem}
+ .hero-stats strong{font-size:clamp(1.72rem,7.1vw,2.28rem)}
+ .hero-stats{gap:.78rem}
+ .hero h1{font-size:1.89rem}
+ .steps li{font-size:.86rem}
+ td,th{padding:.46rem;font-size:.84rem}
+ table{min-width:32rem}
+ article h2{font-size:1.24rem}
+ .jump{line-height:2.3}
+}
+@media print{
+ .index-tools,.return,.jump,.prompt-actions{display:none}
+ .source-block{max-height:none!important}
+ .table-wrap{overflow:visible}
+ table{min-width:0!important;font-size:9pt}
+ tr,summary{break-inside:avoid}
+ .hero-stats small{color:var(--ink)!important}
+ .bar-row{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#reading">跳到正文</a>
+<header class="hero" id="top"><div class="frame">
+<div class="kicker">JBM640 / Wi-Fi × RTOS × LVGL · 图解复盘　 2026.12.19</div>
+<h1>屏幕与摄像头重连优化复盘</h1>
+<div class="hero-stats">
+<div><strong>42 ms</strong><small>TCP 接入后就下令清配对</small></div>
+<span class="hero-arrow" aria-hidden="true">/</span>
+<div><strong>13.793 s</strong><small>另一次从关键帧就绪等到首帧入队</small></div>
+</div>
+<p>客户希望一秒进配对、掉线后一秒看到提示。两轮串口记录揭示了两种等待。<br>本次优化已在实机上成功重连，图中数据取自改动前。</p>
+</div></header>
+<main id="reading" class="frame layout">
+<nav aria-label="复盘目录"><strong>目录与图解</strong>
+<a href="#overview">一、总体结论</a>
+<a href="#fig-chain">配对到可见画面</a>
+<a href="#breakdown">二、分项复盘</a><div class="diagram-nav">
+<a href="#records">两轮日志 · 10 次开机</a>
+<a href="#fig-five">五次首帧对比</a>
+<a href="#why-boot">为什么总在 1.87 秒</a>
+<a href="#why-race">42 ms 后主动拆链</a>
+<a href="#why-gate">关键帧后的 13.793 秒</a>
+<a href="#camera">摄像头掉线重连</a>
+<a href="#dhcp">Wi-Fi 到 TCP</a>
+<a href="#timeouts">一秒断联怎么算</a>
+<a href="#tasks">哪些业务要保留</a>
+<a href="#function-source-index">关键函数完整源码</a></div>
+<a href="#summary">三、总结与复用</a>
+<a href="#bench">板测记录模板</a>
+<a href="#timing-script">串口统计脚本</a>
+<a href="#codex-prompt">复用提示词</a>
+<a href="#top">回到顶部 ↑</a></nav>
+<article aria-labelledby="overview">
+<h2 id="overview">一、总体结论｜让屏幕先接得住，让摄像头掉线就找回来</h2>
+<h3>1. 最值得回看的两次开机</h3>
+<p class="jump"><a href="#fig-five">五次首帧对比</a>　·　<a href="#function-source-index">关键函数源码</a>　·　<a href="#bench">板测记录</a>　·　<a href="#codex-prompt">复用提示词</a></p>
+<p>我最初想的是，断联时能不能把其他任务先放一放，专心把连接拉起来。翻完两轮串口记录，其中两次开机让我改变了排查顺序。</p>
+<p>其中一次，屏幕已经接到了摄像头的 TCP 连接。<strong>只过了 42 ms，屏幕自己下令清配对。</strong> 另一次，屏幕在开机 3.290 秒时已经解出了视频关键帧，界面却迟迟没有切到主画面。直到 17.083 秒，第一帧 YUV 图像才送进显示队列。</p>
+<p>如果只盯着最后的画面，这两次都叫“重连慢”。沿着日志往回找，第一次要查谁发起了断开，第二次要查什么条件挡住了显示。把这两件事分清，才知道提高哪个任务的优先级有用。</p>
+<p><strong>这次改完，两端已经在实机上成功重连。</strong> 屏幕提前开放配对，连接页只显示状态。摄像头收到断联通知就安排回连，优先尝试刚才的屏幕和信道。存储检查让出网络事件处理时间，升级与显示的必要顺序保留。</p>
+<p>文中的耗时来自优化前的四份日志。优化后的结果来自实机成功反馈，尚无一组带供电边沿和实际亮屏时刻的新记录可统计。因此，“1 秒”保留为客户的验收目标，下面会把它拆成可以分别复测的项目。</p>
+<h3>2. 一句“一秒就连”，至少要看四段时间</h3>
+<h4>(1) 一秒从哪里起算</h4>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>想回答的问题</th>
+<th>起点</th>
+<th>终点</th>
+<th>这次能量到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上电多久进入配对</td>
+<td>板端供电有效</td>
+<td>驱动报告 <code>PAIR_START</code></td>
+<td>屏幕固件启动后的时间，摄像头日志从运行中开始</td>
+</tr>
+<tr>
+<td>拔电多久看到断联</td>
+<td>对端供电切断</td>
+<td>本端实际显示断联界面</td>
+<td>需要电源标记和同步录像</td>
+</tr>
+<tr>
+<td>程序发现掉线后多久开始找</td>
+<td>本端收到 <code>DISCONNECTED</code></td>
+<td>本端下一次 <code>PAIR_START</code></td>
+<td>摄像头有 7 组完整记录</td>
+</tr>
+<tr>
+<td>对端回来多久重新出图</td>
+<td>对端重新可用</td>
+<td>LCD 显示本次会话的新画面</td>
+<td>旧日志可追到首帧入队和页面切换</td>
+</tr>
+</tbody>
+</table></div>
+<p>上电时已经开着配对窗口，或原设备直接重新关联，都可能没有第二条 <code>PAIR_START</code>。这时要继续找 <code>CONNECTED</code>、TCP 和新帧。缺少一次配对回调，单凭这一点无法判定恢复失败。</p>
+<h4>(2) 从一条连接走到一幅画面</h4>
+<figure class="diagram" id="fig-chain" aria-labelledby="cap-chain">
+<figcaption id="cap-chain"><span class="figure-number">图 1</span>从进入配对到看见新画面</figcaption>
+<ol class="flow" role="list"><li><strong>开始配对</strong><small>PAIR_START</small></li><li><strong>接入网络</strong><small>Wi-Fi 关联与 DHCP</small></li><li><strong>建立会话</strong><small>TCP 分配设备号</small></li><li><strong>解出图像</strong><small>UDP 到帧与 IDR</small></li><li><strong>放行显示</strong><small>YUV 入队与 LCD 更新</small></li></ol><div class="compare"><div class="panel"><strong>一秒进配对</strong><small>看供电到第一步。屏幕启动动画可以继续播放。</small></div><div class="panel"><strong>一秒提示断联</strong><small>另测拔电到切页，与重新建立会话分开记录。</small></div></div>
+<p class="note">上方表示新设备接入的先后关系，各块宽度不代表耗时。已有授权的设备可以直接回连。</p></figure>
+<p>这个项目中，屏幕板是接入点 AP，摄像头是接入它的 STA。TCP 负责协商设备号、分辨率和心跳，视频数据走 UDP。IDR 是解码器能独立开始解码的关键帧，YUV 是解码后的图像数据。看见 <code>screen accepted</code>，只能确认控制连接已经接入。还要看图像是否完整、能否解码、是否允许提交给显示层。</p>
+<h2 id="breakdown">二、分项复盘｜把两块板的时间线对起来</h2>
+<h3 id="records">1. 先把日志还原成可以计算的记录</h3>
+<h4>(1) 第一轮文件名把两块板写反了</h4>
+<p>第一轮的“屏幕板 COM11”里有 <code>connected if=1</code>、启动 DHCP 客户端和 <code>camera connected</code>。标成“摄像头 COM12”的那份却在接受 TCP 连接、解码、切页面。两轮都按固件实际行为识别设备，后文用 A、B 区分两次采集。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>采集批次</th>
+<th>COM12 实际角色</th>
+<th>COM11 实际角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A · 20261219_185548</td>
+<td>屏幕 AP，3 次启动</td>
+<td>摄像头 STA，2 组完整断联到配对</td>
+</tr>
+<tr>
+<td>B · 20261219_204556</td>
+<td>屏幕 AP，7 次启动</td>
+<td>摄像头 STA，5 组完整断联到配对</td>
+</tr>
+</tbody>
+</table></div>
+<p>串口工具按接收块分行，一条日志有时拆在数字或单词中间。统计前去掉每块的电脑接收时间，把相邻内容接回去，再按固件方括号中的毫秒数提取事件。同一块板同一次启动内可以相减。两块板各有自己的开机零点，电脑时间只用来对照先后。</p>
+<h4>(2) 十次开机逐次对照</h4>
+<p>下表单位均为 ms。每列取本次启动中该事件<strong>第一次出现</strong>的时刻。“再清”指开机例行清除之后，运行中又自动清配对的次数。横线表示没有采到。发生重试时，第一次 TCP 和第一次 IDR 可能属于不同会话。</p>
+<div class="table-wrap wide" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>启动</th>
+<th style="text-align: right;">进配对</th>
+<th style="text-align: right;">关联</th>
+<th style="text-align: right;">接受 TCP</th>
+<th style="text-align: right;">IDR</th>
+<th style="text-align: right;">video_ok</th>
+<th style="text-align: right;">YUV 入队</th>
+<th style="text-align: right;">再清</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td style="text-align: right;">1864</td>
+<td style="text-align: right;">4342</td>
+<td style="text-align: right;">5262</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">5870</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>A2</td>
+<td style="text-align: right;">1869</td>
+<td style="text-align: right;">2836</td>
+<td style="text-align: right;">3416</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">7375</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>A3</td>
+<td style="text-align: right;">1869</td>
+<td style="text-align: right;">5221</td>
+<td style="text-align: right;">6201</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">6873</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="goodref">
+<td>B1</td>
+<td style="text-align: right;">1861</td>
+<td style="text-align: right;">2573</td>
+<td style="text-align: right;">3370</td>
+<td style="text-align: right;">6341</td>
+<td style="text-align: right;">6408</td>
+<td style="text-align: right;">6537</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>B2</td>
+<td style="text-align: right;">1878</td>
+<td style="text-align: right;">2788</td>
+<td style="text-align: right;">8094</td>
+<td style="text-align: right;">8450</td>
+<td style="text-align: right;">8893</td>
+<td style="text-align: right;">9001</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>B3</td>
+<td style="text-align: right;">1878</td>
+<td style="text-align: right;">2669</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="hi">
+<td>B4</td>
+<td style="text-align: right;">1878</td>
+<td style="text-align: right;">2267</td>
+<td style="text-align: right;">2881</td>
+<td style="text-align: right;">3290</td>
+<td style="text-align: right;">16967</td>
+<td style="text-align: right;">17083</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>B5</td>
+<td style="text-align: right;">1873</td>
+<td style="text-align: right;">3797</td>
+<td style="text-align: right;">4472</td>
+<td style="text-align: right;">4656</td>
+<td style="text-align: right;">4878</td>
+<td style="text-align: right;">4999</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>B6</td>
+<td style="text-align: right;">1878</td>
+<td style="text-align: right;">2598</td>
+<td style="text-align: right;">5831</td>
+<td style="text-align: right;">6031</td>
+<td style="text-align: right;">6393</td>
+<td style="text-align: right;">6512</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>B7</td>
+<td style="text-align: right;">1880</td>
+<td style="text-align: right;">4194</td>
+<td style="text-align: right;">6517</td>
+<td style="text-align: right;">6818</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table></div>
+<p>10 次启动的配对入口都晚于 1 秒，驱动报告 <code>PAIR_START</code> 的范围只有 <strong>1861～1880 ms</strong>，相差 19 ms。首次 Wi-Fi 关联却散布在 2267～5221 ms。前一段高度集中，先查固定启动顺序。后一段离散得多，再看双方有没有错过、重试或互相断开。</p>
+<p>B 轮有 5 次记录到首帧入队，最快 4999 ms，中位数 6537 ms，最慢 17083 ms。A 轮缺少 IDR 和 YUV 打点。B3 在记录到首帧前重启，B7 在见到首帧入队前结束，计算中没有把缺失样本当成零。</p>
+<figure class="diagram" id="fig-five" aria-labelledby="cap-five">
+<figcaption id="cap-five"><span class="figure-number">图 2</span>同样是开机等画面，B4 的时间花在关键帧之后</figcaption>
+<div class="legend"><span style="--swatch:#6a48c4">开机到 IDR 就绪</span><span style="--swatch:#ba612b">IDR 就绪到首帧入队</span></div><div class="bars"><button type="button" data-sample="B1" class="bar-row" aria-pressed="false" aria-controls="sample-view"><b>B1</b><span aria-hidden="true" class="meter"><i style="width:35.22778%;background:#6a48c4"></i><i style="width:1.08889%;background:#ba612b"></i></span><span>6,537 ms</span></button><button type="button" data-sample="B2" class="bar-row" aria-pressed="false" aria-controls="sample-view"><b>B2</b><span aria-hidden="true" class="meter"><i style="width:46.94444%;background:#6a48c4"></i><i style="width:3.06111%;background:#ba612b"></i></span><span>9,001 ms</span></button><button type="button" data-sample="B4" class="bar-row" aria-pressed="true" aria-controls="sample-view"><b>B4</b><span aria-hidden="true" class="meter"><i style="width:18.27778%;background:#6a48c4"></i><i style="width:76.62778%;background:#ba612b"></i></span><span>17,083 ms</span></button><button type="button" data-sample="B5" class="bar-row" aria-pressed="false" aria-controls="sample-view"><b>B5</b><span aria-hidden="true" class="meter"><i style="width:25.86667%;background:#6a48c4"></i><i style="width:1.90556%;background:#ba612b"></i></span><span>4,999 ms</span></button><button type="button" data-sample="B6" class="bar-row" aria-pressed="false" aria-controls="sample-view"><b>B6</b><span aria-hidden="true" class="meter"><i style="width:33.50556%;background:#6a48c4"></i><i style="width:2.67222%;background:#ba612b"></i></span><span>6,512 ms</span></button></div><div id="sample-view" aria-live="polite"><div class="sample" id="case-B1" hidden><div class="ticks"><div><small>进配对</small><strong>1861</strong></div><div><small>关联</small><strong>2573</strong></div><div><small>TCP</small><strong>3370</strong></div><div><small>IDR</small><strong>6341</strong></div><div><small>video_ok</small><strong>6408</strong></div><div><small>入队</small><strong>6537</strong></div></div><p><b>B1</b>　第一次 TCP 接入后 42 ms 触发清配对。首个 IDR 来自第二次会话。</p></div><div class="sample" id="case-B2" hidden><div class="ticks"><div><small>进配对</small><strong>1878</strong></div><div><small>关联</small><strong>2788</strong></div><div><small>TCP</small><strong>8094</strong></div><div><small>IDR</small><strong>8450</strong></div><div><small>video_ok</small><strong>8893</strong></div><div><small>入队</small><strong>9001</strong></div></div><p><b>B2</b>　首次关联后又清配对。重新关联后直到 8094 ms 才接入 TCP。</p></div><div class="sample" id="case-B4"><div class="ticks"><div><small>进配对</small><strong>1878</strong></div><div><small>关联</small><strong>2267</strong></div><div><small>TCP</small><strong>2881</strong></div><div><small>IDR</small><strong>3290</strong></div><div><small>video_ok</small><strong>16967</strong></div><div><small>入队</small><strong>17083</strong></div></div><p><b>B4</b>　五组里最早解出 IDR，之后又等了 13 793 ms 才有首帧入队记录。</p></div><div class="sample" id="case-B5" hidden><div class="ticks"><div><small>进配对</small><strong>1873</strong></div><div><small>关联</small><strong>3797</strong></div><div><small>TCP</small><strong>4472</strong></div><div><small>IDR</small><strong>4656</strong></div><div><small>video_ok</small><strong>4878</strong></div><div><small>入队</small><strong>4999</strong></div></div><p><b>B5</b>　这组没有运行中清配对，五组里最先把首帧送到显示队列。</p></div><div class="sample" id="case-B6" hidden><div class="ticks"><div><small>进配对</small><strong>1878</strong></div><div><small>关联</small><strong>2598</strong></div><div><small>TCP</small><strong>5831</strong></div><div><small>IDR</small><strong>6031</strong></div><div><small>video_ok</small><strong>6393</strong></div><div><small>入队</small><strong>6512</strong></div></div><p><b>B6</b>　运行中清配对一次。6031 ms 解出 IDR，481 ms 后首帧入队。</p></div></div>
+<p class="note">点选任一横条查看该次启动的六个时间点，单位为 ms。所有横条从 0 开始，右端为 18 秒。只画有完整 IDR 和 YUV 记录的五组。</p></figure>
+<h3 id="why-boot">2. 为什么屏幕每次都要等到约 1.87 秒</h3>
+<h4>(1) 配对函数本身只占最后一小段</h4>
+<p>以 B1 为例，下面是从同一次启动中抽出的原始标记。后文的日志均已拼回串口分行，省略了无关行。</p>
+<pre><code class="language-text">[836]BBM startup: releasing MAIN for USB warning UI
+[1448]USB upgrade: no USB connection at startup, skip package scan
+[1464]BBM startup: USB check finished, starting media services
+[1842][BBM PAIR] boot: start pairing
+[1844][BBM PAIR] start pairing, mode=2
+[1861]bbm_pair_status  IEEE80211_EVENT_PAIR_START 111111
+</code></pre>
+<p>第 1842 ms 才走到启动配对的代码，19 ms 后驱动就报告开始。十次测下来，从 <code>boot: start pairing</code> 到 <code>PAIR_START</code> 只有 <strong>3～29 ms</strong>。哪怕这一段耗时降到零，程序仍要到 1840 ms 以后才发出第一次请求。</p>
+<p>旧版的 <a class="function-ref" href="#fn-old-loop"><code>sys_main_loop()</code></a> 每 1000 ms 执行一次，还要检查 USB 启动流程是否结束。B1 在 1464 ms 已经放行媒体，离进入配对代码仍隔了 378 ms。前面的 LCD 初始化、USB 探测和主循环的执行时机有重叠，不能把它们的标称时长全部相加。</p>
+<h4>(2) 摄像头很早就来过了</h4>
+<p>B2 的第 686 ms 和 B7 的第 703 ms 都出现了 <code>PRE_AUTH reject</code>，同一行有 <code>valid=0x00, pair_open=0</code>。屏幕开机时清过授权表，配对窗口又还没打开。老摄像头趁屏幕启动时尝试认证，正好被挡在这段空档里。</p>
+<p>新版让 <a class="function-ref" href="#fn-s-app"><code>sys_app_init()</code></a> 在网络、事件接收和 DHCP 服务准备好后先执行 <a class="function-ref" href="#fn-s-init"><code>bbm_link_init()</code></a>，随后继续初始化 LCD。配对可以与启动界面的显示重叠。USB 检查仍由 <a class="function-ref" href="#fn-s-usb"><code>bbm_startup_continue()</code></a> 把关，通过后才启动媒体和对讲。屏幕还没有开始监听 TCP 时，恢复任务也不会因为迟迟没有 TCP 而踢掉提前到达的摄像头。</p>
+<figure class="diagram" id="fig-boot" aria-labelledby="cap-boot">
+<figcaption id="cap-boot"><span class="figure-number">图 3</span>把配对放到前面，让初始化和握手同时推进</figcaption>
+<div class="lane-set"><div class="label">屏幕板 · AP</div><div class="lane"><strong>原流程</strong><div class="sequence"><span>LCD 初始化</span><span class="sep" aria-hidden="true">→</span><span>USB 检查放行</span><span class="sep" aria-hidden="true">→</span><span>等主循环</span><span class="sep" aria-hidden="true">→</span><span>发起配对</span></div></div><div class="lane"><strong>新流程</strong><div class="sequence"><span>网络和 DHCP 就绪</span><span class="sep" aria-hidden="true">→</span><span>发起配对</span><span class="sep" aria-hidden="true">→</span><span>LCD 与 USB</span><span class="sep" aria-hidden="true">→</span><span>媒体和对讲</span></div></div></div><div class="lane-set"><div class="label">摄像头 · STA</div><div class="lane"><strong>原流程</strong><div class="sequence"><span>SD 与 U 盘</span><span class="sep" aria-hidden="true">→</span><span>媒体初始化</span><span class="sep" aria-hidden="true">→</span><span>发起配对</span></div></div><div class="lane"><strong>新流程</strong><div class="sequence"><span>网络就绪</span><span class="sep" aria-hidden="true">→</span><span>发起配对</span><span class="sep" aria-hidden="true">→</span><span>后台检查存储与升级</span><span class="sep" aria-hidden="true">→</span><span>启动媒体</span></div></div></div>
+<p class="note">此图表示执行顺序。新流程在发起配对后继续初始化，握手期间两端无需停掉界面或跳过升级检查。</p></figure>
+<h3 id="why-race">3. 连接才建立 42 ms，为什么又要清配对</h3>
+<h4>(1) 把页面和网络消息放在同一列看</h4>
+<p>B1 的第二个问题发生在连接页出现以后。</p>
+<pre><code class="language-text">[2913][JBM640-CONN] page=C_battery_install
+[3370][BBM TCP] screen accepted slot=0 fd=8
+[3389][BBM LINK] screen state=frame_never_received wifi=1 session=1 local_rssi=-51 cam_rssi=0 frame_age_ms=-1
+[3412][BBM PAIR] link weak/lost: clear and pair, rssi=-51
+[3422][BBM TCP] screen closed slot=0 fd=8 frame_age_ms=-1
+[3425][BBM PAIR] start pairing, mode=2
+[5890][BBM TCP] screen accepted slot=0 fd=8
+[6341][BBM VIDEO] IDR ready session=2 frame=154 960x540
+[6537][BBM VIDEO] first YUV session=2 queued=1
+[6538][JBM640-CONN] page=D_main_screen
+</code></pre>
+<ul>
+<li>从进入 C 页到决定清配对，3412 − 2913 = <strong>499 ms</strong>。它与旧版连接页启动的 500 ms 定时器吻合。</li>
+<li>从接收 TCP 到决定清配对，3412 − 3370 = <strong>42 ms</strong>。到真正关闭套接字是 <strong>52 ms</strong>。此时 <code>frame_age_ms=-1</code> 表示还没收到第一帧。</li>
+<li>第二次接受 TCP 是 5890 ms，距离第一次 2520 ms。最终送出画面的是 <code>session=2</code>。即使复用了同一个 <code>fd=8</code>，这也已经是另一条连接。</li>
+</ul>
+<p>旧日志写着 <code>link weak/lost</code>，当时屏幕记录的 RSSI 却是 −51 dBm，远高于旧版 −85 dBm 的弱信号阈值。对照 <a class="function-ref" href="#fn-old-enter"><code>bbm_pair_reconnect_page_enter()</code></a> 和 <a class="function-ref" href="#fn-old-repair"><code>bbm_repair_work_fn()</code></a>，进入页面也会安排这条清除路径。它从进入页面开始倒计时，没给刚刚接入的 TCP 留出正常收首帧的时间。</p>
+<figure class="diagram" id="fig-race" aria-labelledby="cap-race">
+<figcaption id="cap-race"><span class="figure-number">图 4</span>B1 · 同一个页面定时器，给新连接留下了多少时间</figcaption>
+<ol class="steps"><li class=""><time>2913 ms</time><div><b>进入连接页</b><span>旧版恢复定时器开始计时。</span></div></li><li class=""><time>3370 ms</time><div><b>第一次接入 TCP</b><span>页面已经显示 457 ms，摄像头才刚刚接入。</span></div></li><li class="warn"><time>3412 ms</time><div><b>决定清配对</b><span>距进入页面 499 ms，距 TCP 接入仅 42 ms。</span></div></li><li class="warn"><time>3422 ms</time><div><b>关闭第一次连接</b><span>此时仍在等第一帧。</span></div></li><li class="ok"><time>5890 ms</time><div><b>第二次接入 TCP</b><span>同一个 fd 被复用，会话已切换。</span></div></li><li class="ok"><time>6537 ms</time><div><b>第一帧入队</b><span>由 session=2 提供画面。</span></div></li></ol>
+<p class="note">时间点均为屏幕固件计数。事件按先后排列，行距不表示时长。</p></figure>
+<h4>(2) 六次清配对都挤在 12 ms 宽的区间里</h4>
+<p>十次开机中有六次运行中清配对，分别发生在 3404、3412、3413、3416、3412、3404 ms。A2 甚至是 3404 ms 先发出清除，3416 ms 才接受 TCP。两次启动中事件先后不同，却都落在同一个很窄的时间区间里。</p>
+<p>这一点对排查很有用。遇到反复掉线，先把每次断开对齐到开机时间，再按页面进入时间对齐一次。若某个间隔几乎固定，就去找这个时间点附近的定时器和延迟工作，尤其要查它们是否还有权调用清配对。</p>
+<h4>(3) 页面显示连接状态，网络任务决定是否恢复</h4>
+<p>新版的 <a class="function-ref" href="#fn-s-ui"><code>auto_play_timer_cb()</code></a> 继续在 LVGL 线程切页，正常显示阶段的检查间隔从 500 ms 改到 100 ms。进入 C 页只启动连接动画，退出时停止动画。手动清配对入口仍保留。</p>
+<p>无线事件由 <a class="function-ref" href="#fn-s-event"><code>bbm_screen_pair_wifi_event()</code></a> 唤醒独立连接任务。连接任务按当前授权、关联、监听和 TCP 状态决定下一步。这样，用户可以马上看到“正在连接”，后台也能继续把这次握手做完。</p>
+<h3 id="why-gate">4. 关键帧 3.290 秒就到了，为什么 17.083 秒才送显示</h3>
+<h4>(1) 最早解出关键帧的一次，反而最晚把画面送去显示</h4>
+<p>把 B 轮五次带完整标记的启动单独列出来，现象就很明显。下表最后一列只计算 <code>first YUV</code> 与 <code>IDR ready</code> 两条标记的间隔。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>启动</th>
+<th style="text-align: right;">IDR 就绪 / ms</th>
+<th style="text-align: right;">首帧 YUV 入队 / ms</th>
+<th style="text-align: right;">两个标记相隔 / ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1</td>
+<td style="text-align: right;">6341</td>
+<td style="text-align: right;">6537</td>
+<td style="text-align: right;">196</td>
+</tr>
+<tr>
+<td>B2</td>
+<td style="text-align: right;">8450</td>
+<td style="text-align: right;">9001</td>
+<td style="text-align: right;">551</td>
+</tr>
+<tr>
+<td><strong>B4</strong></td>
+<td style="text-align: right;"><strong>3290</strong></td>
+<td style="text-align: right;"><strong>17083</strong></td>
+<td style="text-align: right;"><strong>13793</strong></td>
+</tr>
+<tr>
+<td>B5</td>
+<td style="text-align: right;">4656</td>
+<td style="text-align: right;">4999</td>
+<td style="text-align: right;">343</td>
+</tr>
+<tr>
+<td>B6</td>
+<td style="text-align: right;">6031</td>
+<td style="text-align: right;">6512</td>
+<td style="text-align: right;">481</td>
+</tr>
+</tbody>
+</table></div>
+<p>B4 比 B5 早 1366 ms 解出关键帧，却晚 12084 ms 才把第一帧送进显示队列。若接下来只调 H.264 解码速度，就很难解释这个次序。</p>
+<pre><code class="language-text">[1863][BBM PAIR] start pairing, mode=2
+[2267][BBM LINK] connected if=2 channel=1
+[2881][BBM TCP] screen accepted slot=0 fd=8
+[3290][BBM VIDEO] IDR ready session=1 frame=3 960x540
+[7950][BBM LINK] screen state=wifi_peer_missing wifi=0 session=1 local_rssi=-56 cam_rssi=-59 frame_age_ms=34
+[12953][BBM LINK] screen state=wifi_peer_missing wifi=0 session=1 local_rssi=-56 cam_rssi=-59 frame_age_ms=36
+[16863][BBM PAIR] camera link absent, restart pairing
+[16864]pair DONE, ngo=1
+[16864]bbm save peer slot0 ff:ff:ff:ff:ff:ff
+[16967][BBM LINK] screen state=video_ok wifi=1 session=1 local_rssi=-56 cam_rssi=-59 frame_age_ms=4
+[17083][BBM VIDEO] first YUV session=1 queued=1
+[17084][JBM640-CONN] page=D_main_screen
+</code></pre>
+<h4>(2) 日志里的 wifi=0 是怎么计算出来的</h4>
+<p>两次 <code>wifi_peer_missing</code> 旁边，最近的完整帧分别只有 34 ms、36 ms。TCP 也一直在同一次会话里。这条日志同时说“没有对端”和“刚收到帧”，值得直接打开打印它的函数。</p>
+<p>旧版 <a class="function-ref" href="#fn-old-state"><code>bbm_lcd_camera_state()</code></a> 在 AP 模式下计算了一个组合条件，<code>wifi=</code> 字段打印的是 <code>wifi_peer</code>。</p>
+<pre><code class="language-c">wifi_peer = (sys_cfgs.bbm_peer_valid &amp; 0x03) != 0 &amp;&amp;
+            ieee80211_conf_get_stacnt(WIFI_MODE_AP) &gt; 0;
+</code></pre>
+<p>它要求授权表至少有一个有效槽位，同时 AP 上有关联设备。屏幕开机先清空了授权表。B4 中原摄像头直接回连，已经能收视频，却没有新的 <code>PAIR_SUCCESS</code> 来填回授权槽。于是即使解码正常，状态函数也会返回 <code>wifi_peer_missing</code>。</p>
+<h4>(3) 15 秒整的间隔，指向了重试定时器</h4>
+<p>这次从 <code>start pairing</code> 到 <code>camera link absent</code> 刚好是 <strong>16863 − 1863 = 15000 ms</strong>。旧版 <a class="function-ref" href="#fn-old-retry"><code>bbm_pair_retry_work_fn()</code></a> 在这里停止并重开配对。紧接着，旧版 <a class="function-ref" href="#fn-old-pair"><code>sys_wifi_event_hdl_wifi_pair()</code></a> 把 <code>PAIR_DONE</code> 带回的广播地址写进了第一个槽位。</p>
+<p><code>ff:ff:ff:ff:ff:ff</code> 代表广播，无法标识某台摄像头。旧判断只检查了是否有槽位和关联设备，碰巧被这个错误记录满足。随后出现 <code>video_ok</code>，又过 116 ms，才记录到首帧入队。</p>
+<p><strong>13.793 秒描述的是两条日志之间的等待。</strong> 期间仍有新帧到达，无法据此判断某一张 IDR 在内存中保存了多久，也不能把它算成硬件解码耗时。</p>
+<figure class="diagram" id="fig-gate" aria-labelledby="cap-gate">
+<figcaption id="cap-gate"><span class="figure-number">图 5</span>B4 · 视频持续到达，授权记录却是空的</figcaption>
+<div class="lane-set"><div class="lane"><strong>媒体</strong><div class="sequence"><span>2881 ms 接入</span><span class="sep" aria-hidden="true">→</span><span>3290 ms 解出 IDR</span><span class="sep" aria-hidden="true">→</span><span>帧龄 34 / 36 ms</span></div></div><div class="lane"><strong>授权</strong><div class="sequence"><span>开机清空</span><span class="sep" aria-hidden="true">→</span><span>直接回连</span><span class="sep" aria-hidden="true">→</span><span>缺少新的 PAIR_SUCCESS</span></div></div></div><div class="gate"><strong>判断结果　wifi_peer_missing</strong><span>旧代码对授权槽和关联数做逻辑与，未放行视频显示。</span></div><ol class="flow" role="list"><li><strong>16 863 ms</strong><small>触发 15 秒重试</small></li><li><strong>16 864 ms</strong><small>误存广播地址</small></li><li><strong>16 967 ms</strong><small>video_ok</small></li><li><strong>17 083 ms</strong><small>首帧入队</small></li><li><strong>17 084 ms</strong><small>进入主界面</small></li></ol>
+<p class="note">以上为旧版故障过程。新版按当前设备地址核对有效绑定，拒绝把广播地址当成摄像头。</p></figure>
+<h4>(4) 既允许老设备直连，又挡住无效授权</h4>
+<p>新版屏幕保留有效的已配对记录。<a class="function-ref" href="#fn-s-migrate"><code>syscfg_bbm_peer_migrate()</code></a> 加载旧配置时排除全零、组播和广播地址。<a class="function-ref" href="#fn-s-auth"><code>bbm_screen_peer_authorized()</code></a> 检查当前连接的 MAC 是否在授权表内。这样，已配对摄像头可以直接恢复，不必等待新一轮 <code>PAIR_SUCCESS</code>。</p>
+<p>新摄像头仍要经过配对交换。屏幕在接受新设备认证时检查配对请求和槽位，只有有效的成功事件才能提供要记录的设备地址。停止搜索时即使返回占位地址，也不会写成一台摄像头。当前产品按单路视频工作，已有摄像头在线时，第二台不能抢占。两个授权槽都用满后，换入其他摄像头要先显式清除。</p>
+<h3 id="camera">5. 摄像头发现掉线后，时间花在了哪里</h3>
+<h4>(1) 先分开“发现断联”和“开始重连”</h4>
+<p>摄像头运行中有 7 组可以完整匹配的记录。下表把同一块板的两个时间点相减，起点是无线驱动已经报告掉线的那一刻。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>批次 · 组次</th>
+<th style="text-align: right;">DISCONNECTED / ms</th>
+<th style="text-align: right;">PAIR_START / ms</th>
+<th style="text-align: right;">相隔 / ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A · 1</td>
+<td style="text-align: right;">997236</td>
+<td style="text-align: right;">997754</td>
+<td style="text-align: right;">518</td>
+</tr>
+<tr>
+<td>A · 2</td>
+<td style="text-align: right;">1045247</td>
+<td style="text-align: right;">1046584</td>
+<td style="text-align: right;"><strong>1337</strong></td>
+</tr>
+<tr>
+<td>B · 1</td>
+<td style="text-align: right;">2844408</td>
+<td style="text-align: right;">2844927</td>
+<td style="text-align: right;">519</td>
+</tr>
+<tr>
+<td>B · 2</td>
+<td style="text-align: right;">2860087</td>
+<td style="text-align: right;">2861258</td>
+<td style="text-align: right;"><strong>1171</strong></td>
+</tr>
+<tr>
+<td>B · 3</td>
+<td style="text-align: right;">2883223</td>
+<td style="text-align: right;">2884216</td>
+<td style="text-align: right;">993</td>
+</tr>
+<tr>
+<td>B · 4</td>
+<td style="text-align: right;">2972406</td>
+<td style="text-align: right;">2972996</td>
+<td style="text-align: right;">590</td>
+</tr>
+<tr>
+<td>B · 5</td>
+<td style="text-align: right;">2985169</td>
+<td style="text-align: right;">2986204</td>
+<td style="text-align: right;"><strong>1035</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>七组的中位数是 <strong>993 ms</strong>，有三组只算回调之后的时间就已超过一秒。A 轮第一组的 518 ms 和 B 轮第一组的 519 ms 很接近，回看旧代码，能找到固定的 <code>BBM_CAM_REPAIR_DELAY_MS 500U</code>。最长一组是 1337 ms，剩余 837 ms 还包含定时器调度、排队和协议处理。日志缺少每个工作项的开始与结束时刻，无法把这段余量全部归给 SD 卡。</p>
+<figure class="diagram" id="fig-drops" aria-labelledby="cap-drops">
+<figcaption id="cap-drops"><span class="figure-number">图 6</span>摄像头收到断联回调后，七次中有三次超过一秒</figcaption>
+<div class="legend"><span style="--swatch:#0b7863">1 秒内启动配对</span><span style="--swatch:#ba612b">超过 1 秒</span></div><div class="drop-plot"><div class="bar-row axis"><b></b><span><i>0</i><i>1000</i><i>1500</i></span><span>ms</span></div><div class="bar-row drop"><b>A1</b><span aria-hidden="true" class="meter"><i style="width:34.53333%;background:#0b7863"></i></span><span>518 ms</span></div><div class="bar-row drop slow"><b>A2</b><span aria-hidden="true" class="meter"><i style="width:89.13333%;background:#ba612b"></i></span><span>1,337 ms</span></div><div class="bar-row drop"><b>B1</b><span aria-hidden="true" class="meter"><i style="width:34.60000%;background:#0b7863"></i></span><span>519 ms</span></div><div class="bar-row drop slow"><b>B2</b><span aria-hidden="true" class="meter"><i style="width:78.06667%;background:#ba612b"></i></span><span>1,171 ms</span></div><div class="bar-row drop"><b>B3</b><span aria-hidden="true" class="meter"><i style="width:66.20000%;background:#0b7863"></i></span><span>993 ms</span></div><div class="bar-row drop"><b>B4</b><span aria-hidden="true" class="meter"><i style="width:39.33333%;background:#0b7863"></i></span><span>590 ms</span></div><div class="bar-row drop slow"><b>B5</b><span aria-hidden="true" class="meter"><i style="width:69.00000%;background:#ba612b"></i></span><span>1,035 ms</span></div></div>
+<p class="note">组次按摄像头的断联回调单独编号，与屏幕启动编号无一一对应关系。虚线为 1000 ms，物理掉电至驱动发现掉线的时间另计。</p></figure>
+<h4>(2) 为什么先试原来的屏幕和信道</h4>
+<p>如果只是屏幕瞬间掉电，摄像头刚才使用的信道和屏幕地址很有价值。两轮中摄像头侧 15 条 <code>connected if=1</code> 都记录了信道 4。旧屏幕日志却出现了 <code>if=2 channel=1</code>。检查旧版事件处理发现，AP 回调读取了 STA 接口的信道。新版从实际的 <code>ifidx</code> 查询，避免再由这个字段推断两端在不同信道上通信。</p>
+<p>新版按两种情况处理。</p>
+<ul>
+<li><strong>摄像头冷启动</strong>时，仍在内存里清除旧目标，网络初始化后马上发起配对，优先试产品默认信道 4。</li>
+<li><strong>运行中掉线</strong>时，<a class="function-ref" href="#fn-c-event"><code>bbm_cam_repair_wifi_event()</code></a> 记录掉线事件。正常路径先等 50 ms 消抖，再检查设备是否已经自己恢复、是否正在升级或已有配对任务。需要重连时优先使用上次的屏幕地址和有效信道。</li>
+</ul>
+<p><a class="function-ref" href="#fn-c-prepare"><code>bbm_cam_pair_prepare()</code></a> 设置信道并读回确认，匹配才固定信道。首次尝试窗口为 1300 ms。如果刚好在窗口末尾匹配到设备，<a class="function-ref" href="#fn-c-retry"><code>bbm_cam_pair_retry_work_run()</code></a> 会额外给认证留 3000 ms。仍未连上时，先等停止配对的异步流程结束，再释放旧目标，恢复多信道搜索。另有 15 秒的后备重试。</p>
+<p>这里的 <strong>50 ms 是发起恢复前的消抖设置，1300 ms 是已经在找设备的时间窗口</strong>。摄像头真正发现屏幕消失还依赖无线驱动。当前 <a class="function-ref" href="#fn-c-sta"><code>sys_wifi_sta_init()</code></a> 以 10 个信标间隔配置失联阈值，按本机 100 ms 的信标间隔估算约一秒。驱动还要做探测，物理拔电时刻必须单独记录。</p>
+<h3 id="dhcp">6. Wi-Fi 已经连上，为什么又要等一段时间</h3>
+<h4>(1) 同一次连接，申请地址只用了 27 ms</h4>
+<p>B 轮摄像头有一组特别适合做对照。把四个事件放在一条时间线上，固件计数分别为 2990238、2991138、2991165、2991239 ms。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>同一次关联中的阶段</th>
+<th>计算</th>
+<th style="text-align: right;">耗时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wi-Fi 已连接 → 启动 DHCP</td>
+<td>2991138 − 2990238</td>
+<td style="text-align: right;">900 ms</td>
+</tr>
+<tr>
+<td>启动 DHCP → 拿到地址</td>
+<td>2991165 − 2991138</td>
+<td style="text-align: right;">27 ms</td>
+</tr>
+<tr>
+<td>拿到地址 → TCP 接通</td>
+<td>2991239 − 2991165</td>
+<td style="text-align: right;">74 ms</td>
+</tr>
+<tr>
+<td>Wi-Fi 连接到 TCP 接通</td>
+<td>2991239 − 2990238</td>
+<td style="text-align: right;"><strong>1001 ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>这一次，光是等到应用开始申请地址就占了约 90%。但另一组 DHCP 过程本身用了 1862 ms。要把“还没开始”“正在申请”和“拿到地址后还在等”三段分别记录，才能知道该改哪一段。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>两轮摄像头日志的相邻事件</th>
+<th style="text-align: right;">完整样本</th>
+<th style="text-align: right;">最短</th>
+<th style="text-align: right;">中位数</th>
+<th style="text-align: right;">最长</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>关联 → 启动 DHCP</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">3 ms</td>
+<td style="text-align: right;">469 ms</td>
+<td style="text-align: right;">901 ms</td>
+</tr>
+<tr>
+<td>启动 DHCP → 地址就绪</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">15 ms</td>
+<td style="text-align: right;">27 ms</td>
+<td style="text-align: right;">1862 ms</td>
+</tr>
+<tr>
+<td>地址就绪 → 接通 TCP</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">15 ms</td>
+<td style="text-align: right;">364 ms</td>
+<td style="text-align: right;">764 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>各行只使用相邻且没有被重连、重启或其他已识别事件打断的样本。三个最长值来自不同连接，不能把它们相加当成某一次实测。</p>
+<figure class="diagram" id="fig-dhcp" aria-labelledby="cap-dhcp">
+<figcaption id="cap-dhcp"><span class="figure-number">图 7</span>同一条摄像头连接，从 Wi-Fi 到 TCP 共 1001 ms</figcaption>
+<div class="dhcp"><span aria-hidden="true" class="meter"><i style="width:89.91009%;background:#6a48c4"></i><i style="width:2.69730%;background:#0b7863"></i><i style="width:7.39261%;background:#8091b8"></i></span></div><div class="legend"><span style="--swatch:#6a48c4">启动 DHCP 前 900 ms</span><span style="--swatch:#0b7863">获取地址 27 ms</span><span style="--swatch:#8091b8">地址到 TCP 74 ms</span></div><div class="callout"><b>89.9%</b><span>这一组时间花在等待 DHCP 启动。把探卡和网络事件分到不同队列，优先减少这段等待。</span></div>
+<p class="note">条形按同一次连接的三个间隔等比绘制。其他连接还可能遇到 DHCP 重试，详见相邻事件统计。</p></figure>
+<h4>(2) 让网络工作不再排在探卡后面</h4>
+<p>旧摄像头的 MAIN 工作队列既要处理网络事件，又要执行 SD 卡检查。空卡槽也可能产生等待。即便无线协议栈已经关联，负责启动 DHCP 的工作仍要等队列轮到它。</p>
+<p>新版 <a class="function-ref" href="#fn-c-main"><code>main()</code></a> 先注册事件、初始化配对并发出请求。再通过优先级较低的 <code>BBM_BG</code> 队列，按原先顺序做 SD 卡、升级检查和媒体初始化。<a class="function-ref" href="#fn-c-sd"><code>sdhost_schedule()</code></a> 也把后续探卡放到这个队列。队列创建失败时，仍能退回 MAIN 完成初始化。</p>
+<p>另外，摄像头只对首次 DHCP DISCOVER 的重试时间做了调整，给它两个 DHCP 细定时周期。正常拿到地址时无需等重试定时器。</p>
+<h4>(3) 地址和设备号到了，就把下一步做掉</h4>
+<p><a class="function-ref" href="#fn-c-dhcp"><code>sys_event_hdl_dhcp()</code></a> 核对网口、连接状态和地址后，直接唤醒 TCP 线程。网络早于媒体准备好时，线程启动也会先检查当前状态。建立连接采用非阻塞方式，每次等待可写最多 400 ms，再核对 <code>SO_ERROR</code>。前十次失败按 100 ms 的等待重试，之后放宽到 500 ms。</p>
+<p>TCP 是字节流。新版 <a class="function-ref" href="#fn-c-tcp"><code>tcp_handle_client_thread()</code></a> 按 24 字节控制帧收齐再处理，半包继续收，粘在一起的下一帧留给下一轮。同一线程处理读写、心跳和关闭，掉线时按连接代次丢弃过期结果。</p>
+<p>第一次接入时，摄像头先发 type 0，屏幕用 type 2 分配设备号。摄像头在 <a class="function-ref" href="#fn-c-head"><code>bbm_handle_connect_header()</code></a> 收到编号后马上回 type 1，让屏幕准备视频接收缓冲，并请求关键帧。后续常规心跳仍为一秒，首次确认无需等到下一个心跳。</p>
+<h3 id="timeouts">7. 断联要快，也要给正常首帧留时间</h3>
+<h4>(1) 刚接入和已经出流，使用不同的计时起点</h4>
+<p>刚接入 TCP 时，设备还在协商编号、准备接收缓冲、等待第一帧。正常播放后，连续一段时间没有收到任何完整帧，才有足够理由怀疑会话已经失效。因此 <a class="function-ref" href="#fn-s-expire"><code>bbm_lcd_session_expired()</code></a> 先看有没有收到过完整帧，再决定使用哪个时间戳。</p>
+<pre><code class="language-c">uint32_t frame = s_last_video_frame_tick[slot];
+uint32_t tick = frame ? frame : s_accept_tick[slot];
+uint32_t limit = frame ? BBM_FRAME_GAP_MS : BBM_FIRST_FRAME_MS;
+</code></pre>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>当前情况</th>
+<th>本项目的处理</th>
+<th>要避免的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>刚接入，尚无完整帧</td>
+<td>从 TCP 接入起给首帧 1800 ms</td>
+<td>协议还未准备好就拆连接</td>
+</tr>
+<tr>
+<td>曾经出流，后续没有完整帧</td>
+<td>从最近完整帧起算 700 ms，套接字线程每 80 ms 检查</td>
+<td>摄像头掉电后还显示旧画面</td>
+</tr>
+<tr>
+<td>Wi-Fi 驱动已确认断开</td>
+<td>会话检查可直接认定当前链路失效</td>
+<td>继续等待完整的断帧期限</td>
+</tr>
+<tr>
+<td>持续收到帧，正在等 IDR</td>
+<td>分开判断视频接收与解码有效性，保留 2 秒解码参考有效期</td>
+<td>为抢速度显示错误参考帧或绿屏</td>
+</tr>
+<tr>
+<td>仅 TCP 关闭，Wi-Fi 仍在</td>
+<td>先给 TCP 120 ms 自行替换，未恢复再开放配对</td>
+<td>短时套接字变化引发整条无线链路重建</td>
+</tr>
+</tbody>
+</table></div>
+<p><a class="function-ref" href="#fn-s-close"><code>bbm_lcd_close_client()</code></a> 拿到视频锁后会再检查一次。等待锁的过程中如果已经收到了新帧，便取消这次超时关闭。异步清理还要核对会话代次，避免旧命令晚到一步，把刚接入的连接关掉。可能阻塞的 <code>closesocket()</code> 放在释放视频锁之后。</p>
+<h4>(2) 700、80、100 和 120 ms 应该怎样计算</h4>
+<p>在已经出流、驱动还没有报告断开的场景里，UI 和套接字线程都看最近完整帧，但各自有独立的执行周期。</p>
+<ul>
+<li><strong>切换界面</strong>按最后一帧起算。700 ms 达到失效阈值，常规页面约每 100 ms 检查一次。理想调度下，约 700～800 ms 能走到切页判断。</li>
+<li><strong>回收会话</strong>由套接字线程每 80 ms 检查一次。理想调度下，约 700～780 ms 能走到关闭判断。若 Wi-Fi 还在，随后才有 120 ms 的 TCP 自恢复机会。</li>
+</ul>
+<p>两条路径并行。把四个数字串起来算“用户多久见到断联”会重复计算等待。上述估算也没有计入线程抢占、持锁、页面绘制、LCD 扫描和拔电前最后一帧的相位，实机可见时间还得从电源边沿量起。</p>
+<figure class="diagram" id="fig-timeouts" aria-labelledby="cap-timeouts">
+<figcaption id="cap-timeouts"><span class="figure-number">图 8</span>从最近完整帧起，两条路径各自检查</figcaption>
+<div class="label">已经出流 · Wi-Fi 仍关联 · 之后没有完整新帧</div><div class="delay-origin">最近完整帧 <span>+ 700 ms</span> 达到断帧阈值</div><div class="branch" aria-hidden="true"></div><div class="compare"><div class="panel"><strong>界面约 700～800 ms</strong><small>正常页面约每 100 ms 检查一次，条件满足就切到连接页。</small></div><div class="panel"><strong>会话约 700～780 ms</strong><small>套接字线程每 80 ms 检查。关掉失效连接后，再给 TCP 120 ms 恢复机会。</small></div></div>
+<p class="note">按源码周期作理想估算。首帧未到或 Wi-Fi 已确认断开的分支另行处理。实际切页显示要额外考虑调度、绘制和 LCD 扫描。</p></figure>
+<h4>(3) 保留足够长的兜底，但别让正常路径等它</h4>
+<p>屏幕端 <a class="function-ref" href="#fn-s-check"><code>bbm_link_check()</code></a> 把“还在搜索”“已经匹配、正在关联”“已经关联、正在等 TCP”分开处理。匹配后为关联保留 3200 ms。媒体监听已就绪、已授权设备仍迟迟没有 TCP 时，给它 3500 ms 的建立机会。超过期限会核对状态是否又有进展，只定向断开停滞的关联，保留绑定。</p>
+<p>搜索窗口有 5 秒的兜底重试。停止配对是异步操作，不能在同一次检查里马上重开。有效会话持续工作时，兜底检查不会每隔 5 秒重新拆一次连接。</p>
+<h3 id="tasks">8. 哪些业务应该让路，哪些必须继续</h3>
+<p>当初担心的是，一旦把所有资源给重连，界面会不会不动了，升级会不会失效。最后的做法是把必须马上响应的工作缩短，把可以稍后执行的工作移出它前面的队列。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>业务</th>
+<th>落地做法</th>
+<th>需要保住的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>屏幕配对与恢复</td>
+<td><code>bbm_link</code> 任务采用 <code>ABOVE_NORMAL</code>，事件用信号量唤醒，无事时等待</td>
+<td>创建失败仍由 MAIN 周期检查。无线回调不做整套恢复</td>
+</tr>
+<tr>
+<td>LVGL、提示和视频层</td>
+<td>LVGL 所在线程切页，正常连接状态每 100 ms 检查</td>
+<td>保留 2 秒启动页、首次 3 秒引导页和升级提示，有有效解码结果再显示视频</td>
+</tr>
+<tr>
+<td>SD 卡与媒体初始化</td>
+<td>摄像头较低优先级队列串行执行，后续热插拔复用该队列</td>
+<td>空卡槽不挡网络事件，插卡后仍要能挂载</td>
+</tr>
+<tr>
+<td>U 盘升级</td>
+<td>摄像头先看 600 ms 内是否检测到物理连接。已接入或无法获取端口对象时，保留 2500 ms 挂载与文件探测</td>
+<td>慢启动 U 盘可能错过前一窗口，需用实物回归</td>
+</tr>
+<tr>
+<td>保存配对参数</td>
+<td>先更新内存中的有效记录，启动升级检查结束后由主循环合并写 Flash</td>
+<td>手动清除仍可用，还要复测刚配好就断电</td>
+</tr>
+<tr>
+<td>心跳、对讲与省电</td>
+<td>保留每秒心跳和断开约 10 秒后的采集省电路径</td>
+<td>长时间离线后能重新启动采集、请求关键帧并恢复对讲</td>
+</tr>
+</tbody>
+</table></div>
+<p>让连接优先，落到代码里有两个动作。一个是让无线事件能及时唤醒负责它的任务，另一个是让该任务前面少排耗时工作。若只是把任务优先级调到最高，却还要等一个低优先级任务释放锁，最关键的等待仍然存在。</p>
+<h3 id="evidence">9. 从哪几个函数开始看</h3>
+<p>图解版提供<a href="#function-source-index">完整函数索引</a>。旧代码用于回看故障是怎么发生的，新代码用于核对恢复条件。两端仓库里有同名的 <code>main.c</code> 和 <code>wifi_pair.c</code>，查阅时先选设备。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>要查的现象</th>
+<th>位置</th>
+<th>建议先读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>屏幕迟迟不开配对</td>
+<td>屏幕 <code>project/main.c</code></td>
+<td><a class="function-ref" href="#fn-old-loop">旧主循环</a> → <a class="function-ref" href="#fn-s-init">新配对入口</a></td>
+</tr>
+<tr>
+<td>刚连上又断开</td>
+<td>屏幕 <code>project/main.c</code>、<code>custom.c</code></td>
+<td><a class="function-ref" href="#fn-old-repair">旧清配对工作</a> → <a class="function-ref" href="#fn-s-page">新页面回调</a></td>
+</tr>
+<tr>
+<td>有流却报无设备</td>
+<td>屏幕 <code>project/wifi_pair.c</code>、<code>babyprotocol_server_h264.c</code></td>
+<td><a class="function-ref" href="#fn-old-state">旧状态判断</a> → <a class="function-ref" href="#fn-s-pair">新授权处理</a> → <a class="function-ref" href="#fn-s-state">新状态判断</a></td>
+</tr>
+<tr>
+<td>摄像头掉线后搜索慢</td>
+<td>摄像头 <code>project/wifi_pair.c</code></td>
+<td><a class="function-ref" href="#fn-c-work">断联处理</a> → <a class="function-ref" href="#fn-c-prepare">首个信道</a> → <a class="function-ref" href="#fn-c-retry">超时后恢复搜索</a></td>
+</tr>
+<tr>
+<td>有 IP，TCP 还没连</td>
+<td>摄像头 <code>project/events.c</code>、<code>babyprotocol_client_h264.c</code></td>
+<td><a class="function-ref" href="#fn-c-dhcp">地址就绪</a> → <a class="function-ref" href="#fn-c-connect">非阻塞连接</a> → <a class="function-ref" href="#fn-c-head">首个确认</a></td>
+</tr>
+<tr>
+<td>拔电后画面冻结</td>
+<td>屏幕 <code>babyprotocol_server_h264.c</code></td>
+<td><a class="function-ref" href="#fn-s-poll">会话检查</a> → <a class="function-ref" href="#fn-s-close">超时复核与关闭</a></td>
+</tr>
+</tbody>
+</table></div>
+<section id="function-source-index">
+<h3>10. 关键函数完整源码索引</h3>
+<p>共 36 个函数。点击函数名展开对应版本的完整定义。每段代码都标有设备、提交、文件名和行号，保留函数内部的原有注释与条件编译分支。可用浏览器的返回键回到阅读位置。</p>
+<div class="index-tools" hidden><label for="lookup">查函数</label><input type="search" id="lookup" placeholder="输入函数名、作用或文件名" autocomplete="off"><span id="count" role="status"></span><button class="prompt-copy" type="button" id="reset">显示全部</button></div>
+<h4 class="shelf">屏幕 · 改动前 <code>fe5c6c9</code></h4><details class="source-details function-definition" id="fn-old-loop">
+<summary><code>sys_main_loop()</code> <span class="function-location">首次进入配对的前置条件</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · project/main.c · 第 418–445 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 sys_main_loop 函数源码"><code>static int32 sys_main_loop(struct os_work *work)
+{
+#if defined(SYS_APP_BBM_LCD) &amp;&amp; SYS_WIFI_PAIR
+    /* Start pairing after the USB upgrade check has finished. */
+    if (!boot_pair_started &amp;&amp; USB_Upgrade_Startup_Pending() == 0U) {
+        boot_pair_started = 1;
+        os_printf(KERN_NOTICE &quot;[BBM PAIR] boot: start pairing\r\n&quot;);
+        bbm_pair_demo();
+    }
+#endif
+
+    mcu_watchdog_feed();
+    sys_dbginfo_print();
+
+#if SYS_NETWORK_SUPPORT
+    sys_dhcpc_check();
+#endif
+
+    if(bbm_pair_status.pair_sucess){
+        bbm_pair_status.pair_open = 0;
+        sys_wifi_pair_start(sys_cfgs.wifi_mode, 0);
+        bbm_pair_status.pair_sucess = 0;
+    }
+
+    /*run again after 1000 ms.*/
+    os_run_work_delay(&amp;main_wk, 1000);
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-old-enter">
+<summary><code>bbm_pair_reconnect_page_enter()</code> <span class="function-location">进入连接页时启动恢复计时</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · project/main.c · 第 254–260 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 bbm_pair_reconnect_page_enter 函数源码"><code>void bbm_pair_reconnect_page_enter(void)
+{
+    if (!bbm_repair_ready) return;
+
+    bbm_repair_page_active = 1;
+    bbm_repair_arm();
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-old-repair">
+<summary><code>bbm_repair_work_fn()</code> <span class="function-location">主动清配对的实际入口</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · project/main.c · 第 198–224 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 bbm_repair_work_fn 函数源码"><code>static int32 bbm_repair_work_fn(struct os_work *work)
+{
+    (void)work;
+    if (!bbm_repair_pending) {
+        return 0;
+    }
+    bbm_repair_pending = 0;
+    if ((!bbm_repair_page_active &amp;&amp; !bbm_wifi_drop_seen &amp;&amp;
+         !bbm_wifi_weak_seen) ||
+        (!bbm_wifi_drop_seen &amp;&amp; !bbm_wifi_weak_seen &amp;&amp;
+         bbm_lcd_camera_connected()) ||
+        bbm_repair_attempted) {
+        return 0;
+    }
+
+    bbm_repair_attempted = 1;
+    boot_pair_started = 1;
+    if (bbm_pair_has_saved_peer()) {
+        os_printf(KERN_NOTICE &quot;[BBM PAIR] link weak/lost: clear and pair, rssi=%d\r\n&quot;,
+                  sys_status.rssi);
+        bbm_pair_clear_ap_bssid(&quot;AT+BBMCLR&quot;, NULL, 0);
+    }
+    if (!bbm_pair_status.pair_open) {
+        bbm_pair_demo();
+    }
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-old-retry">
+<summary><code>bbm_pair_retry_work_fn()</code> <span class="function-location">旧版等待 15 秒后的重试</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · project/main.c · 第 116–129 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 bbm_pair_retry_work_fn 函数源码"><code>static int32 bbm_pair_retry_work_fn(struct os_work *work)
+{
+    (void)work;
+    /* A Wi-Fi association can survive while the camera protocol is gone.
+     * Only a live video session proves that reconnection is complete. */
+    if (bbm_lcd_camera_connected()) {
+        return 0;
+    }
+    os_printf(KERN_NOTICE &quot;[BBM PAIR] camera link absent, restart pairing\r\n&quot;);
+    sys_wifi_pair_start(sys_cfgs.wifi_mode, 0);
+    bbm_pair_status.pair_open = 0;
+    bbm_pair_demo();
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-old-state">
+<summary><code>bbm_lcd_camera_state()</code> <span class="function-location">旧版日志中 wifi 字段的来源</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · sdk/app/babyprotocol/babyprotocol_server_h264.c · 第 241–292 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 bbm_lcd_camera_state 函数源码"><code>static uint8_t bbm_lcd_camera_state(void)
+{
+	uint8_t i;
+	uint8_t wifi_peer = 0;
+	uint8_t sessions = 0;
+	uint8_t state = 0;
+	uint32_t age_ms = 0xffffffffU;
+	uint32_t now = os_jiffies();
+	static uint8_t last_state = 0xff;
+	static uint32_t last_log_tick;
+	static const char * const state_name[] = {
+		&quot;wifi_peer_missing&quot;, &quot;tcp_session_missing&quot;, &quot;frame_never_received&quot;,
+		&quot;frame_timeout&quot;, &quot;wait_idr&quot;, &quot;video_ok&quot;
+	};
+	int8_t remote_rssi = 0;
+	/* Require an authorized Wi-Fi peer as well as a live protocol session. */
+	if (sys_cfgs.wifi_mode == WIFI_MODE_STA) {
+		wifi_peer = !IS_ZERO_ADDR(sys_cfgs.bssid) &amp;&amp;
+		            ieee80211_conf_get_stacnt(WIFI_MODE_STA) &gt; 0;
+	} else if (sys_cfgs.wifi_mode == WIFI_MODE_AP ||
+	           sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+		wifi_peer = (sys_cfgs.bbm_peer_valid &amp; 0x03) != 0 &amp;&amp;
+		            ieee80211_conf_get_stacnt(WIFI_MODE_AP) &gt; 0;
+	}
+	for (i = 0; i &lt; 10; i++) {
+		if (devtab[i].tcpfd != 0 &amp;&amp; devtab[i].dev_id != 0) {
+			uint32_t frame_tick = s_last_video_frame_tick[i];
+			sessions++;
+			remote_rssi = devtab[i].rssi;
+			if (frame_tick != 0U) {
+				uint32_t current_age = (uint32_t)os_jiffies_to_msecs(now - frame_tick);
+				if (current_age &lt; age_ms) age_ms = current_age;
+			}
+			if (bbm_lcd_video_tick_alive(frame_tick)) {
+				if (bbm_lcd_video_tick_alive(s_last_decoded_tick[i])) state = BBM_VIDEO_READY;
+				else if (state != BBM_VIDEO_READY) state = BBM_VIDEO_WAIT_IDR;
+			}
+		}
+	}
+	if (!wifi_peer) state = 0;
+	else if (!sessions) state = 1;
+	else if (state &lt; BBM_VIDEO_WAIT_IDR) state = age_ms == 0xffffffffU ? 2 : 3;
+	if (state != last_state ||
+	    (uint32_t)(now - last_log_tick) &gt;= (uint32_t)os_msecs_to_jiffies(5000)) {
+		os_printf(KERN_NOTICE &quot;[BBM LINK] screen state=%s wifi=%u session=%u local_rssi=%d cam_rssi=%d frame_age_ms=%d\r\n&quot;,
+		          state_name[state], wifi_peer, sessions, sys_status.rssi, remote_rssi,
+		          age_ms == 0xffffffffU ? -1 : (int)age_ms);
+		last_state = state;
+		last_log_tick = now;
+	}
+	return state;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-old-pair">
+<summary><code>sys_wifi_event_hdl_wifi_pair()</code> <span class="function-location">旧版停止配对时对返回地址的处理</span></summary>
+<div class="source-ref">屏幕 · 改动前 · fe5c6c9 · project/wifi_pair.c · 第 232–317 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动前 sys_wifi_event_hdl_wifi_pair 函数源码"><code>int32 sys_wifi_event_hdl_wifi_pair(uint8 ifidx, uint16 evt, uint32 param1, uint32 param2)
+{
+    int32 ret = 0;
+    switch (evt) {
+        case IEEE80211_EVENT_PAIR_START:
+            wifi_pair.ngo_ap = 0;
+            wifi_pair.pair_sucess = 0;
+
+            bbm_pair_status.pair_sucess = 0;
+            os_printf(KERN_NOTICE&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_START 111111\r\n&quot;);
+            
+            os_memset(wifi_pair.pair_mac, 0, 6);
+            os_printf(KERN_NOTICE&quot;Pair Start\r\n&quot;);
+            break;
+
+
+        case IEEE80211_EVENT_PAIR_FAIL:
+            wifi_pair.ngo_ap = 0;
+            wifi_pair.pair_sucess = 0;
+            bbm_pair_status.pair_sucess = 0;
+            bbm_pair_status.pair_open = 0;
+            os_memset(wifi_pair.pair_mac, 0, sizeof(wifi_pair.pair_mac));
+            os_printf(KERN_NOTICE &quot;[BBM PAIR] PAIR_FAIL, ifidx=%u, mode=%u\r\n&quot;,
+                      ifidx, sys_cfgs.wifi_mode);
+            break;
+
+        case IEEE80211_EVENT_PRE_AUTH:
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP || sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+                if (!bbm_peer_allowed((uint8 *)param1) &amp;&amp;
+                    (!bbm_pair_status.pair_open ||
+                     (sys_cfgs.bbm_peer_valid &amp; 0x03) == 0x03)) {
+                    os_printf(&quot;bbm PRE_AUTH reject peer &quot;MACSTR&quot;, valid=0x%02x, pair_open=%d\r\n&quot;,
+                              MAC2STR((uint8 *)param1), sys_cfgs.bbm_peer_valid,
+                              bbm_pair_status.pair_open);
+                    return 1;
+                }
+            } else if (sys_wifi_pair_bssid_valid(sys_cfgs.bssid) &amp;&amp;
+                       memcmp(sys_cfgs.bssid, (uint8 *)param1, 6) != 0) {
+                os_printf(&quot;bbm PRE_AUTH reject peer &quot;MACSTR&quot;, saved &quot;MACSTR&quot;\r\n&quot;,
+                          MAC2STR((uint8 *)param1), MAC2STR(sys_cfgs.bssid));
+                return 1;
+            }
+            os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PRE_AUTH  6666 222\r\n&quot;);
+            break;
+
+        case IEEE80211_EVENT_PAIR_SUCCESS:
+            wifi_pair.pair_sucess = 1;
+            os_memcpy(wifi_pair.pair_mac, param1, 6); //对方的MAC地址
+            os_printf(&quot;pair success with &quot;MACSTR&quot;, AID:%d\r\n&quot;, MAC2STR(wifi_pair.pair_mac), param2);
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP || sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+                sys_wifi_pair_save_peer_bssid(wifi_pair.pair_mac);
+                bbm_pair_status.pair_sucess = 1;
+            }
+            if(!wifi_pair.ngo_ap){ //STA端自动停止配对
+                ieee80211_pairing(ifidx, 0); //自动停止配对
+            }
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_SUCCESS 333333\r\n&quot;);
+            break;
+        case IEEE80211_EVENT_PAIR_DONE:
+            os_printf(&quot;pair DONE, ngo=%d\r\n&quot;, param2);
+   
+            bbm_pair_status.pair_sucess = 1;
+            if(bbm_pair_status.pair_open == 1) {
+                bbm_pair_status.pair_open = 0;
+            }
+
+            sys_wifi_pair_save_peer_bssid((uint8_t*)param1);
+
+            os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_DONE 222222\r\n&quot;);
+            sys_event_new(SYS_EVENT(SYS_EVENT_WIFI, SYSEVT_WIFI_PAIR_DONE), param2);
+            break;
+        case IEEE80211_EVENT_REQ_PAIR_AID: //只有AP才会产生此事件
+            wifi_pair.ngo_ap = 1;
+            ret = (wifi_pair.aid++) + 1;
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_REQ_PAIR_AID 444444\r\n&quot;);
+            break;
+        case IEEE80211_EVENT_PAIR_NGO:
+            //配对角色协商事件，在此事件可以控制角色协商结果：详细信息请阅读&quot;TXSDK_WiFi开发指南，4.1.30&quot;
+            // ret = 1;    //协商结果：本机AP
+            // ret = -1;   //协商结果：本机做STA
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_NGO 555555\r\n&quot;);
+            break;
+    }
+    
+    return ret;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><h4 class="shelf">屏幕 · 改动后 <code>71c09c8</code></h4><details class="source-details function-definition" id="fn-s-app">
+<summary><code>sys_app_init()</code> <span class="function-location">先启动配对再初始化 LCD</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/main.c · 第 413–476 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 sys_app_init 函数源码"><code>__init static void sys_app_init(void)
+{
+#if SYS_APP_DHCPD &amp;&amp; SYS_NETWORK_SUPPORT
+    sys_dhcpd_start();
+#endif
+
+#if SYS_APP_SNTP &amp;&amp; SYS_NETWORK_SUPPORT
+    sntp_client_init(&quot;ntp.aliyun.com&quot;, 2);
+#endif
+
+#ifdef SYS_APP_FPV
+    sys_app_fpv_init();
+#elif defined(SYS_APP_DOUBLE_SENSOR)
+    sys_app_double_sensor_init();
+#elif defined(SYS_DOUBLE_SENSOR_SPICE_DEMO)
+    sys_app_double_sensor_splice_init();
+#endif
+
+
+#ifdef SYS_APP_DEMO
+    sys_app_demo_init();
+#endif
+
+#ifdef SYS_APP_IPC
+    sys_app_ipc_init();
+#endif
+
+#ifdef SYS_APP_BBM_LCD
+#if SYS_WIFI_PAIR
+    /* w0 and DHCP are ready. Overlap pairing with LCD power-up and USB probe. */
+    bbm_link_init();
+#endif
+    sys_app_bbm_lcd_init();
+#endif
+
+#ifdef SYS_APP_WALKIE_TALKIE
+    sys_app_walkie_talkie_init();
+#endif
+
+#ifdef SYS_APP_BBM_CAM
+	sys_app_bbm_cam_init();
+#endif
+
+#if SYS_APP_BLENC
+    sys_ble_netconfig_init();
+#endif
+
+#if SYS_WIFI_PAIR &amp;&amp; !defined(SYS_APP_BBM_LCD)
+    sys_wifi_pair_init();
+#endif
+
+#if SYS_WIFI_PAIR_LED
+    sys_wifi_pair_led_init();
+#endif
+
+#ifdef SYS_APP_ISP_TUNNING
+    sys_app_isp_tunning_init();
+#endif
+
+#ifdef SYS_APP_AHD_SNESOR
+    sys_app_ahd_init();
+#endif
+
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-init">
+<summary><code>bbm_link_init()</code> <span class="function-location">开窗、创建连接任务与失败回退</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/main.c · 第 223–238 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_link_init 函数源码"><code>static void bbm_link_init(void)
+{
+    sys_wifi_pair_init();
+    os_printf(KERN_NOTICE &quot;[BBM PAIR] boot: start pairing\r\n&quot;);
+    bbm_pair_demo();
+    if (os_sema_init(&amp;bbm_link_sem, 0) == RET_OK) {
+        if (os_task_create(&quot;bbm_link&quot;, bbm_link_task, NULL,
+                           OS_TASK_PRIORITY_ABOVE_NORMAL, 0, NULL, 2048)) {
+            bbm_link_task_ready = 1;
+            bbm_link_wake();
+            return;
+        }
+        os_sema_del(&amp;bbm_link_sem);
+    }
+    os_printf(KERN_ERR &quot;[BBM PAIR] link task unavailable, use main loop\r\n&quot;);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-usb">
+<summary><code>bbm_startup_continue()</code> <span class="function-location">USB 检查结束后启动媒体和对讲</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/app/app_bbm_lcd.c · 第 563–581 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_startup_continue 函数源码"><code>static int32 bbm_startup_continue(struct os_work *work)
+{
+    /* MAIN also runs OSD encoding/LCD work needed by LVGL&#x27;s flush completion.
+     * Return to that queue while USB waits for its warning page or stages data. */
+    if (USB_Upgrade_Startup_Pending() != 0U) {
+        os_run_work_delay(work, 20U);
+        return 0;
+    }
+    if (s_services_started != 0U) return 0;
+    s_services_started = 1U;
+
+    os_printf(&quot;BBM startup: USB check finished, starting media services\r\n&quot;);
+    fpv_app_init();
+    intercom_init();
+    fpv_at_dbg();
+    OS_WORK_INIT(&amp;fpv_wk, sys_fpv_loop, 0);
+    os_run_work_delay(&amp;fpv_wk, 1000);
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-event">
+<summary><code>bbm_screen_pair_wifi_event()</code> <span class="function-location">区分配对、关联与断联事件</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/main.c · 第 100–131 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_screen_pair_wifi_event 函数源码"><code>void bbm_screen_pair_wifi_event(uint16 evt)
+{
+    switch (evt) {
+    case IEEE80211_EVENT_CONNECTED:
+    case IEEE80211_EVENT_DISCONNECTED:
+    case IEEE80211_EVENT_CONNECT_FAIL:
+        bbm_link_tick = (uint32)os_mseconds();
+        /* Only the socket owner closes an OPEN session. A fast rejoin
+         * between two checks may keep that connection and its video alive. */
+        if (bbm_tcp_state != BBM_TCP_OPEN) bbm_tcp_state = BBM_TCP_WAIT;
+        bbm_wait_assoc = 0;
+        break;
+    case IEEE80211_EVENT_REQ_PAIR_AID:
+    case IEEE80211_EVENT_PAIR_SUCCESS:
+        /* The pairing exchange may begin just before the search deadline.
+         * Repeated success notifications must not extend it indefinitely. */
+        if (!sys_status.wifi_connected &amp;&amp; !bbm_wait_assoc &amp;&amp;
+            (evt == IEEE80211_EVENT_REQ_PAIR_AID || bbm_pair_status.pair_sucess)) {
+            bbm_match_tick = (uint32)os_mseconds();
+            bbm_wait_assoc = 1;
+        }
+        break;
+    case IEEE80211_EVENT_PAIR_FAIL:
+        bbm_wait_assoc = 0;
+        break;
+    case IEEE80211_EVENT_PAIR_DONE:
+        break;
+    default:
+        return;
+    }
+    bbm_link_wake();
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-task">
+<summary><code>bbm_link_task()</code> <span class="function-location">信号量等待与超时检查</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/main.c · 第 214–221 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_link_task 函数源码"><code>static void bbm_link_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        uint32 delay = bbm_link_check();
+        os_sema_down(&amp;bbm_link_sem, delay);
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-check">
+<summary><code>bbm_link_check()</code> <span class="function-location">不同阶段的重试和保护条件</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/main.c · 第 142–212 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_link_check 函数源码"><code>static uint32 bbm_link_check(void)
+{
+    uint32 progress = bbm_link_tick;
+    uint32 pair_tick = bbm_pair_tick;
+    uint32 now = (uint32)os_mseconds();
+    uint32 age = now - progress;
+    uint32 pair_age = now - pair_tick;
+    uint32 next_check = BBM_PAIR_RETRY_MS;
+
+    if (bbm_pair_clearing || (USB_Upgrade_Startup_Pending() &amp;&amp;
+        USB_Upgrade_Get_State() != USB_UPGRADE_PROBING)) {
+        return BBM_RETRY_MIN_MS;
+    }
+
+    if (sys_status.wifi_connected) {
+        int authorized = bbm_screen_peer_authorized();
+        uint32 grace = authorized ? BBM_TCP_GRACE_MS : BBM_ASSOC_GRACE_MS;
+
+        if (authorized &amp;&amp; bbm_tcp_state != BBM_TCP_LOST) {
+            /* A known station can re-associate without a new PAIR_SUCCESS. */
+            if (bbm_pair_status.pair_open) {
+                if (age &lt; BBM_PAIR_SETTLE_MS) return BBM_PAIR_SETTLE_MS - age;
+                bbm_pair_stop();
+            }
+            if (bbm_tcp_state == BBM_TCP_OPEN) return BBM_PAIR_RETRY_MS;
+        }
+        if (!bbm_server_ready) return BBM_RETRY_MIN_MS;
+        if (age &gt;= grace) {
+            /* Evict only the stalled association, never delete a binding.
+             * A new CONNECTED, accept, or PAIR_SUCCESS cancels this action. */
+            uint8 peer[6];
+            os_memcpy(peer, sys_status.bssid, sizeof(peer));
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP &amp;&amp; sys_status.wifi_connected &amp;&amp;
+                bbm_link_tick == progress &amp;&amp; !bbm_pair_clearing &amp;&amp;
+                bbm_screen_peer_authorized() == authorized &amp;&amp;
+                (!authorized || bbm_tcp_state != BBM_TCP_OPEN)) {
+                bbm_link_tick = now;
+                ieee80211_disassoc(WIFI_MODE_AP, peer);
+                os_printf(KERN_NOTICE &quot;[BBM LINK] stalled association, authorized=%d age_ms=%u\r\n&quot;,
+                          authorized, age);
+            }
+            return BBM_RETRY_MIN_MS;
+        }
+        if (!authorized || bbm_tcp_state != BBM_TCP_LOST) return grace - age;
+        /* A clean TCP replacement needs neither disassociation nor a scan. */
+        if (age &lt; BBM_TCP_REJOIN_MS) return BBM_TCP_REJOIN_MS - age;
+        next_check = grace - age;
+    } else if (bbm_wait_assoc) {
+        uint32 elapsed = (uint32)os_mseconds() - bbm_match_tick;
+        if (elapsed &lt; BBM_ASSOC_GRACE_MS) return BBM_ASSOC_GRACE_MS - elapsed;
+        bbm_wait_assoc = 0;
+    }
+
+    if (bbm_link_tick != progress || bbm_pair_tick != pair_tick ||
+        bbm_pair_clearing || bbm_wait_assoc) return BBM_RETRY_MIN_MS;
+    if (bbm_pair_status.pair_open) {
+        if (pair_age &gt;= BBM_PAIR_RETRY_MS) {
+            bbm_pair_stop();
+            return BBM_RETRY_MIN_MS;
+        }
+        if (next_check &gt; BBM_PAIR_RETRY_MS - pair_age) {
+            next_check = BBM_PAIR_RETRY_MS - pair_age;
+        }
+    } else {
+        if (pair_age &lt; BBM_RETRY_MIN_MS) return BBM_RETRY_MIN_MS - pair_age;
+        if (!sys_status.wifi_connected || bbm_tcp_state == BBM_TCP_LOST) {
+            bbm_pair_demo();
+        }
+    }
+    return next_check;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-migrate">
+<summary><code>syscfg_bbm_peer_migrate()</code> <span class="function-location">排除历史无效授权</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/syscfg.c · 第 171–195 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 syscfg_bbm_peer_migrate 函数源码"><code>void syscfg_bbm_peer_migrate(void)
+{
+    /* 旧版本只有一个AP侧配对MAC，升级后迁移到第一个槽位。 */
+    if (sys_cfgs.wifi_mode != WIFI_MODE_AP &amp;&amp; sys_cfgs.wifi_mode != WIFI_MODE_APSTA) {
+        return;
+    }
+
+#if defined(SYS_APP_BBM_LCD) &amp;&amp; SYS_WIFI_PAIR
+    /* Older firmware could persist a broadcast PAIR_DONE as a camera. */
+    for (uint8 i = 0; i &lt; BBM_MAX_PEERS; i++) {
+        uint8 *mac = sys_cfgs.bbm_peer_bssid[i];
+        if ((mac[0] &amp; 1U) || IS_ZERO_ADDR(mac)) {
+            sys_cfgs.bbm_peer_valid &amp;= ~(1U &lt;&lt; i);
+        }
+    }
+    if (sys_cfgs.bssid[0] &amp; 1U) os_memset(sys_cfgs.bssid, 0, 6);
+#endif
+    if ((sys_cfgs.bbm_peer_valid &amp; 0x03) == 0 &amp;&amp; !IS_ZERO_ADDR(sys_cfgs.bssid)) {
+        os_memcpy(sys_cfgs.bbm_peer_bssid[0], sys_cfgs.bssid, 6);
+        sys_cfgs.bbm_peer_valid |= 0x01;
+        syscfg_save();
+        os_printf(KERN_NOTICE&quot;bbm migrate peer slot0 &quot;MACSTR&quot;\r\n&quot;,
+                  MAC2STR(sys_cfgs.bbm_peer_bssid[0]));
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-auth">
+<summary><code>bbm_screen_peer_authorized()</code> <span class="function-location">校验当前连接的对端</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/wifi_pair.c · 第 103–111 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_screen_peer_authorized 函数源码"><code>int bbm_screen_peer_authorized(void)
+{
+    if (!sys_status.wifi_connected) return 0;
+    if (sys_cfgs.wifi_mode == WIFI_MODE_STA) {
+        return sys_wifi_pair_bssid_valid(sys_cfgs.bssid) &amp;&amp;
+               os_memcmp(sys_cfgs.bssid, sys_status.bssid, 6) == 0;
+    }
+    return bbm_peer_allowed(sys_status.bssid);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-pair">
+<summary><code>sys_wifi_event_hdl_wifi_pair()</code> <span class="function-location">新设备准入与有效配对结果</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · project/wifi_pair.c · 第 273–389 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 sys_wifi_event_hdl_wifi_pair 函数源码"><code>int32 sys_wifi_event_hdl_wifi_pair(uint8 ifidx, uint16 evt, uint32 param1, uint32 param2)
+{
+    int32 ret = 0;
+    switch (evt) {
+        case IEEE80211_EVENT_PAIR_START:
+            wifi_pair.ngo_ap = 0;
+            wifi_pair.pair_sucess = 0;
+
+            bbm_pair_status.pair_sucess = 0;
+            os_printf(KERN_NOTICE&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_START 111111\r\n&quot;);
+            
+            os_memset(wifi_pair.pair_mac, 0, 6);
+            os_printf(KERN_NOTICE&quot;Pair Start\r\n&quot;);
+            break;
+
+
+        case IEEE80211_EVENT_PAIR_FAIL:
+            wifi_pair.ngo_ap = 0;
+            wifi_pair.pair_sucess = 0;
+            bbm_pair_status.pair_sucess = 0;
+            bbm_pair_status.pair_open = 0;
+            os_memset(wifi_pair.pair_mac, 0, sizeof(wifi_pair.pair_mac));
+            os_printf(KERN_NOTICE &quot;[BBM PAIR] PAIR_FAIL, ifidx=%u, mode=%u\r\n&quot;,
+                      ifidx, sys_cfgs.wifi_mode);
+            break;
+
+        case IEEE80211_EVENT_PRE_AUTH:
+            if (!sys_wifi_pair_bssid_valid((uint8 *)param1)) return 1;
+#ifdef SYS_APP_BBM_LCD
+            /* The LCD has a single video decoder. A second station must
+             * not take ownership of an active camera&#x27;s connection state. */
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP) {
+                if (sys_status.wifi_connected &amp;&amp;
+                    os_memcmp(sys_status.bssid, (uint8 *)param1, 6) != 0) return 1;
+                /* A returning camera may authenticate directly. A new camera
+                 * needs a real pairing exchange (REQ_PAIR_AID), not just an
+                 * open window and an association with no matching peer. */
+                if (!wifi_pair.ngo_ap &amp;&amp; !bbm_peer_allowed((uint8 *)param1)) return 1;
+            }
+#endif
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP || sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+                if (!bbm_peer_allowed((uint8 *)param1) &amp;&amp;
+                    (!bbm_pair_status.pair_open ||
+                     (sys_cfgs.bbm_peer_valid &amp; 0x03) == 0x03)) {
+                    os_printf(&quot;bbm PRE_AUTH reject peer &quot;MACSTR&quot;, valid=0x%02x, pair_open=%d\r\n&quot;,
+                              MAC2STR((uint8 *)param1), sys_cfgs.bbm_peer_valid,
+                              bbm_pair_status.pair_open);
+                    return 1;
+                }
+            } else if (sys_wifi_pair_bssid_valid(sys_cfgs.bssid) &amp;&amp;
+                       memcmp(sys_cfgs.bssid, (uint8 *)param1, 6) != 0) {
+                os_printf(&quot;bbm PRE_AUTH reject peer &quot;MACSTR&quot;, saved &quot;MACSTR&quot;\r\n&quot;,
+                          MAC2STR((uint8 *)param1), MAC2STR(sys_cfgs.bssid));
+                return 1;
+            }
+            os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PRE_AUTH  6666 222\r\n&quot;);
+            break;
+
+        case IEEE80211_EVENT_PAIR_SUCCESS:
+            if (bbm_pair_clearing || !sys_wifi_pair_bssid_valid((uint8 *)param1)) break;
+#ifdef SYS_APP_BBM_LCD
+            /* SUCCESS may arrive before PRE_AUTH. Do not enroll another
+             * station while the decoder is serving the current one. */
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP &amp;&amp;
+                (!bbm_pair_status.pair_open ||
+                 (sys_status.wifi_connected &amp;&amp;
+                  os_memcmp(sys_status.bssid, (uint8 *)param1, 6) != 0))) break;
+#endif
+            wifi_pair.pair_sucess = 1;
+            os_memcpy(wifi_pair.pair_mac, param1, 6); //对方的MAC地址
+            os_printf(&quot;pair success with &quot;MACSTR&quot;, AID:%d\r\n&quot;, MAC2STR(wifi_pair.pair_mac), param2);
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP || sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+                sys_wifi_pair_save_peer_bssid(wifi_pair.pair_mac);
+                bbm_pair_status.pair_sucess = 1;
+            }
+            if(!wifi_pair.ngo_ap){ //STA端自动停止配对
+                ieee80211_pairing(ifidx, 0); //自动停止配对
+            }
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_SUCCESS 333333\r\n&quot;);
+            break;
+        case IEEE80211_EVENT_PAIR_DONE: {
+            uint8 *peer = (uint8 *)param1;
+            os_printf(&quot;pair DONE, ngo=%d\r\n&quot;, param2);
+   
+            bbm_pair_status.pair_open = 0;
+            if (bbm_pair_clearing) break;
+#ifdef SYS_APP_BBM_LCD
+            /* A stop can deliver a placeholder or a late DONE. Only a
+             * successful exchange can change the AP&#x27;s authorization table. */
+            if (sys_cfgs.wifi_mode == WIFI_MODE_AP) {
+                if (!wifi_pair.pair_sucess) break;
+                /* Use the verified peer even if DONE carries a placeholder. */
+                peer = wifi_pair.pair_mac;
+            }
+#endif
+            sys_wifi_pair_save_peer_bssid(peer);
+            bbm_pair_status.pair_sucess = 1;
+
+            os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_DONE 222222\r\n&quot;);
+            sys_event_new(SYS_EVENT(SYS_EVENT_WIFI, SYSEVT_WIFI_PAIR_DONE), param2);
+            break;
+        }
+        case IEEE80211_EVENT_REQ_PAIR_AID: //只有AP才会产生此事件
+            wifi_pair.ngo_ap = 1;
+            ret = (wifi_pair.aid++) + 1;
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_REQ_PAIR_AID 444444\r\n&quot;);
+            break;
+        case IEEE80211_EVENT_PAIR_NGO:
+            //配对角色协商事件，在此事件可以控制角色协商结果：详细信息请阅读&quot;TXSDK_WiFi开发指南，4.1.30&quot;
+            // ret = 1;    //协商结果：本机AP
+            // ret = -1;   //协商结果：本机做STA
+             os_printf(&quot;bbm_pair_status  IEEE80211_EVENT_PAIR_NGO 555555\r\n&quot;);
+            break;
+    }
+    
+    return ret;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-page">
+<summary><code>battery_connection_screen_event_cb()</code> <span class="function-location">连接页的加载和退出</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/ui/JBM640_Monitor/custom/custom.c · 第 1321–1345 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 battery_connection_screen_event_cb 函数源码"><code>static void battery_connection_screen_event_cb(lv_event_t *event)
+{
+    lv_event_code_t code = lv_event_get_code(event);
+
+    if (code == LV_EVENT_SCREEN_LOAD_START) {
+        s_battery_connection_phase = 0U;
+        if (s_battery_connection_mask != NULL &amp;&amp;
+            lv_obj_is_valid(s_battery_connection_mask)) {
+            lv_obj_clear_flag(s_battery_connection_mask,
+                              LV_OBJ_FLAG_HIDDEN);
+            lv_obj_invalidate(s_battery_connection_mask);
+        }
+    } else if (code == LV_EVENT_SCREEN_LOADED) {
+        start_battery_connection_animation();
+    } else if (code == LV_EVENT_SCREEN_UNLOADED) {
+        stop_battery_connection_animation();
+    } else if (code == LV_EVENT_DELETE) {
+        if (s_battery_connection_timer != NULL) {
+            lv_timer_del(s_battery_connection_timer);
+            s_battery_connection_timer = NULL;
+        }
+        s_battery_connection_screen = NULL;
+        s_battery_connection_mask = NULL;
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-ui">
+<summary><code>auto_play_timer_cb()</code> <span class="function-location">启动引导、连接页和主页面切换</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/ui/JBM640_Monitor/custom/custom.c · 第 1480–1598 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 auto_play_timer_cb 函数源码"><code>static void auto_play_timer_cb(lv_timer_t *timer)
+{
+    lv_ui *ui = (lv_ui *)timer-&gt;user_data;
+    uint32_t next_period = 0U;
+    int32_t next_screen = -1;
+    bool screen_loaded = false;
+#if !defined(LV_USE_GUIBUILDER_SIMULATOR)
+    bool startup_transition = false;
+    static uint32_t usb_failure_at;
+    usb_upgrade_state_t usb_state = USB_Upgrade_Get_State();
+
+    if (usb_state == USB_UPGRADE_PROBING ||
+        usb_state == USB_UPGRADE_DETECTED ||
+        usb_state == USB_UPGRADE_SEARCHING ||
+        usb_state == USB_UPGRADE_CHECKING ||
+        usb_state == USB_UPGRADE_UPGRADING) {
+        lv_timer_set_period(timer, 100U);
+        return;
+    }
+    if (usb_state == USB_UPGRADE_FAILED ||
+        usb_state == USB_UPGRADE_UNSUPPORTED ||
+        usb_state == USB_UPGRADE_SAME_PACKAGE ||
+        usb_state == USB_UPGRADE_SUCCESS) {
+        if (usb_failure_at == 0U) usb_failure_at = lv_tick_get();
+        if (lv_tick_elaps(usb_failure_at) &lt; 2200U) {
+            lv_timer_set_period(timer, 100U);
+            return;
+        }
+    }
+#endif
+
+    switch (s_auto_play_step) {
+    case AUTO_PLAY_SHOW_BUTTON_GUIDE:
+        next_screen = GUI_SCREEN_B_BUTTON_GUIDE;
+        next_period = BUTTON_GUIDE_DISPLAY_MS;
+        s_auto_play_step = AUTO_PLAY_SHOW_MAIN_SCREEN;
+        break;
+
+    case AUTO_PLAY_SHOW_MAIN_SCREEN:
+#if !defined(LV_USE_GUIBUILDER_SIMULATOR)
+        startup_transition = true;
+#endif
+#if defined(LV_USE_GUIBUILDER_SIMULATOR)
+        next_screen = GUI_SCREEN_D_MAIN_SCREEN;
+#else
+        next_screen = bbm_lcd_video_ready()
+                          ? GUI_SCREEN_D_MAIN_SCREEN
+                          : GUI_SCREEN_C_BATTERY_INSTALL;
+#endif
+        s_auto_play_step = AUTO_PLAY_FINISHED;
+        break;
+
+    case AUTO_PLAY_FINISHED:
+#if !defined(LV_USE_GUIBUILDER_SIMULATOR)
+        /* Network recovery is independent. Only this UI task changes pages. */
+        if (gui_scr_get_id(gui_scr_get_act()) == GUI_SCREEN_D_MAIN_SCREEN ||
+            gui_scr_get_id(gui_scr_get_act()) == GUI_SCREEN_C_BATTERY_INSTALL) {
+            next_screen = bbm_lcd_video_ready()
+                              ? GUI_SCREEN_D_MAIN_SCREEN
+                              : GUI_SCREEN_C_BATTERY_INSTALL;
+            if (gui_scr_get_id(gui_scr_get_act()) == next_screen) {
+                next_screen = -1;
+            }
+        }
+#endif
+        break;
+    default:
+        break;
+    }
+
+    if (next_screen &gt;= 0) {
+        screen_loaded = load_auto_play_screen(ui, next_screen);
+        if (!screen_loaded) {
+            s_auto_play_step = AUTO_PLAY_FINISHED;
+        }
+#if !defined(LV_USE_GUIBUILDER_SIMULATOR)
+        if (screen_loaded &amp;&amp;
+            (next_screen == GUI_SCREEN_C_BATTERY_INSTALL ||
+             next_screen == GUI_SCREEN_D_MAIN_SCREEN)) {
+            UI_GEOM_LOG(&quot;[JBM640-CONN] page=%s\r\n&quot;,
+                        next_screen == GUI_SCREEN_C_BATTERY_INSTALL
+                            ? &quot;C_battery_install&quot; : &quot;D_main_screen&quot;);
+        }
+#endif
+    }
+
+    if (screen_loaded &amp;&amp; next_screen == GUI_SCREEN_D_MAIN_SCREEN) {
+        refresh_camera_status();
+    }
+
+#if !defined(LV_USE_GUIBUILDER_SIMULATOR)
+    /* Only remember the guide after its full display interval and a
+     * successful switch to the next screen. Keep the old value if the
+     * flash write fails so the guide is retried on the next boot. */
+    if (screen_loaded &amp;&amp; startup_transition &amp;&amp;
+        sys_cfgs.ui_button_guide_seen != BUTTON_GUIDE_SEEN_MARKER) {
+        sys_cfgs.ui_button_guide_seen = BUTTON_GUIDE_SEEN_MARKER;
+        if (syscfg_save() != 0) {
+            sys_cfgs.ui_button_guide_seen = 0;
+            UI_GEOM_LOG(&quot;button guide state save failed\r\n&quot;);
+        }
+    }
+#endif
+
+    if (s_auto_play_step == AUTO_PLAY_FINISHED) {
+#if defined(LV_USE_GUIBUILDER_SIMULATOR)
+        s_auto_play_timer = NULL;
+        lv_timer_del(timer);
+        return;
+#else
+        lv_timer_set_period(timer, CONNECTION_CHECK_MS);
+        lv_timer_reset(timer);
+        return;
+#endif
+    }
+
+    lv_timer_set_period(timer, next_period);
+    lv_timer_reset(timer);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-state">
+<summary><code>bbm_lcd_camera_state()</code> <span class="function-location">组合授权、会话、收帧及解码条件</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/babyprotocol/babyprotocol_server_h264.c · 第 288–345 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_lcd_camera_state 函数源码"><code>static uint8_t bbm_lcd_camera_state(void)
+{
+	uint8_t i;
+	uint8_t wifi_peer = 0;
+	uint8_t sessions = 0;
+	uint8_t state = 0;
+	uint32_t age_ms = 0xffffffffU;
+	uint32_t now = os_jiffies();
+	static uint8_t last_state = 0xff;
+	static uint32_t last_log_tick;
+	static const char * const state_name[] = {
+		&quot;wifi_peer_missing&quot;, &quot;tcp_session_missing&quot;, &quot;frame_never_received&quot;,
+		&quot;frame_timeout&quot;, &quot;wait_idr&quot;, &quot;video_ok&quot;
+	};
+	int8_t remote_rssi = 0;
+	/* Require an authorized Wi-Fi peer as well as a live protocol session. */
+#if SYS_WIFI_PAIR
+	wifi_peer = bbm_screen_peer_authorized();
+#else
+	if (sys_cfgs.wifi_mode == WIFI_MODE_STA) {
+		wifi_peer = !IS_ZERO_ADDR(sys_cfgs.bssid) &amp;&amp;
+		            ieee80211_conf_get_stacnt(WIFI_MODE_STA) &gt; 0;
+	} else if (sys_cfgs.wifi_mode == WIFI_MODE_AP ||
+	           sys_cfgs.wifi_mode == WIFI_MODE_APSTA) {
+		wifi_peer = (sys_cfgs.bbm_peer_valid &amp; 0x03) != 0 &amp;&amp;
+		            ieee80211_conf_get_stacnt(WIFI_MODE_AP) &gt; 0;
+	}
+#endif
+	for (i = 0; i &lt; 10; i++) {
+		if (devtab[i].tcpfd != 0 &amp;&amp; devtab[i].dev_id != 0) {
+			uint32_t frame_tick = s_last_video_frame_tick[i];
+			sessions++;
+			remote_rssi = devtab[i].rssi;
+			if (frame_tick != 0U) {
+				now = (uint32_t)os_jiffies();
+				uint32_t current_age = (uint32_t)os_jiffies_to_msecs(now - frame_tick);
+				if (current_age &lt; age_ms) age_ms = current_age;
+			}
+			if (frame_tick &amp;&amp; (uint32_t)(now - frame_tick) &lt;
+			    os_msecs_to_jiffies(BBM_FRAME_GAP_MS)) {
+				if (bbm_lcd_video_tick_alive(s_last_decoded_tick[i])) state = BBM_VIDEO_READY;
+				else if (state != BBM_VIDEO_READY) state = BBM_VIDEO_WAIT_IDR;
+			}
+		}
+	}
+	if (!wifi_peer) state = 0;
+	else if (!sessions) state = 1;
+	else if (state &lt; BBM_VIDEO_WAIT_IDR) state = age_ms == 0xffffffffU ? 2 : 3;
+	if (state != last_state ||
+	    (uint32_t)(now - last_log_tick) &gt;= (uint32_t)os_msecs_to_jiffies(5000)) {
+		os_printf(KERN_NOTICE &quot;[BBM LINK] screen state=%s wifi=%u session=%u local_rssi=%d cam_rssi=%d frame_age_ms=%d\r\n&quot;,
+		          state_name[state], wifi_peer, sessions, sys_status.rssi, remote_rssi,
+		          age_ms == 0xffffffffU ? -1 : (int)age_ms);
+		last_state = state;
+		last_log_tick = now;
+	}
+	return state;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-expire">
+<summary><code>bbm_lcd_session_expired()</code> <span class="function-location">先等首帧，出流后检查断帧</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/babyprotocol/babyprotocol_server_h264.c · 第 187–194 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_lcd_session_expired 函数源码"><code>static int bbm_lcd_session_expired(uint8_t slot)
+{
+	uint32_t frame = s_last_video_frame_tick[slot];
+	uint32_t tick = frame ? frame : s_accept_tick[slot];
+	uint32_t limit = frame ? BBM_FRAME_GAP_MS : BBM_FIRST_FRAME_MS;
+	return !sys_status.wifi_connected ||
+	       (uint32_t)(os_jiffies() - tick) &gt;= os_msecs_to_jiffies(limit);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-poll">
+<summary><code>bbm_lcd_check_sessions()</code> <span class="function-location">套接字线程检测失效会话</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/babyprotocol/babyprotocol_server_h264.c · 第 250–260 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_lcd_check_sessions 函数源码"><code>static void bbm_lcd_check_sessions(EVT_HDL event, void *data)
+{
+	uint8_t i;
+	(void)event;
+	(void)data;
+	for (i = 0; i &lt; 10; i++) {
+		if (devtab[i].tcpfd &amp;&amp; bbm_lcd_session_expired(i)) {
+			bbm_lcd_close_client(i, 1);
+		}
+	}
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-s-close">
+<summary><code>bbm_lcd_close_client()</code> <span class="function-location">锁内复核、释放资源并通知连接任务</span></summary>
+<div class="source-ref">屏幕 · 改动后 · 71c09c8 · sdk/app/babyprotocol/babyprotocol_server_h264.c · 第 196–245 行</div>
+<pre class="source-block" tabindex="0" aria-label="屏幕 · 改动后 bbm_lcd_close_client 函数源码"><code>static void bbm_lcd_close_client(uint8_t slot, uint8_t expired_only)
+{
+	int fd;
+	os_mutex_lock(&amp;s_video_input_lock, osWaitForever);
+	/* A complete UDP frame may have arrived while the eloop waited for us. */
+	if (expired_only &amp;&amp; !bbm_lcd_session_expired(slot)) {
+		os_mutex_unlock(&amp;s_video_input_lock);
+		return;
+	}
+	s_video_session[slot] = 0;
+	bbm_lcd_release_pending(slot);
+	if (devtab[slot].dev_id &gt; 0 &amp;&amp; devtab[slot].dev_id &lt;= STA_NUM) {
+		bbm_lcd_drop_ready_frames((uint8_t)devtab[slot].dev_id - 1);
+	}
+	if (s_tcp_read_events[slot] != NULL) {
+		eloop_remove_event(s_tcp_read_events[slot]);
+		s_tcp_read_events[slot] = NULL;
+	}
+	fd = devtab[slot].tcpfd;
+	if (fd != 0) {
+		os_printf(KERN_NOTICE &quot;[BBM TCP] screen closed slot=%u fd=%u frame_age_ms=%d\r\n&quot;,
+		          slot, devtab[slot].tcpfd,
+		          s_last_video_frame_tick[slot] == 0U ? -1 :
+		          (int)os_jiffies_to_msecs(os_jiffies() - s_last_video_frame_tick[slot]));
+		devtab[slot].tcpfd = 0;
+		if (devnum &gt; 0) {
+			devnum--;
+		}
+	}
+	devtab[slot].ipaddr = 0;
+	devtab[slot].dev_id = 0;
+	devtab[slot].frame_rate = 0;
+	devtab[slot].rx_len = 0;         /* 断开清残留, 防止旧连接半帧与新连接拼帧 */
+	devtab[slot].battery = 0;
+	devtab[slot].charging = 0;
+	devtab[slot].rssi = 0;
+	devtab[slot].status_valid = 0;
+	s_last_video_frame_tick[slot] = 0;
+	s_last_decoded_tick[slot] = 0;
+	if (devtab[slot].psram_photo != NULL) {
+		av_psram_free(devtab[slot].psram_photo);
+		devtab[slot].psram_photo = NULL;
+	}
+	os_mutex_unlock(&amp;s_video_input_lock);
+#if SYS_WIFI_PAIR
+	if (!devnum) bbm_screen_pair_transport(0);
+#endif
+	/* TCP teardown can block. The UI and link task no longer need this fd. */
+	if (fd != 0) closesocket(fd);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><h4 class="shelf">摄像头 · 改动前 <code>5636baa</code></h4><details class="source-details function-definition" id="fn-previous-work">
+<summary><code>bbm_cam_repair_work_run()</code> <span class="function-location">旧的断联处理与清配对</span></summary>
+<div class="source-ref">摄像头 · 改动前 · 5636baa · project/wifi_pair.c · 第 82–103 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动前 bbm_cam_repair_work_run 函数源码"><code>static int32 bbm_cam_repair_work_run(struct os_work *work)
+{
+    if (!bbm_cam_repair_pending) {
+        return 0;
+    }
+    bbm_cam_repair_pending = 0;
+    if ((!bbm_cam_drop_seen &amp;&amp; !bbm_cam_weak_seen) ||
+        (sys_status.wifi_connected &amp;&amp; !bbm_cam_weak_seen) ||
+        bbm_pair_status.pair_open || bbm_cam_repair_attempted) {
+        return 0;
+    }
+
+    bbm_cam_repair_attempted = 1;
+    if (sys_cfgs.bbm_peer_valid || !IS_ZERO_ADDR(sys_cfgs.bssid) ||
+        sys_cfgs.ssid[0]) {
+        os_printf(KERN_NOTICE &quot;[BBM PAIR] link weak/lost: clear and pair, rssi=%d\r\n&quot;,
+                  sys_status.rssi);
+        bbm_pair_clear_ap_bssid(&quot;AT+BBMCLR&quot;, NULL, 0);
+    }
+    bbm_pair_demo();
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-previous-arm">
+<summary><code>bbm_cam_repair_arm()</code> <span class="function-location">旧版延迟恢复的定时起点</span></summary>
+<div class="source-ref">摄像头 · 改动前 · 5636baa · project/wifi_pair.c · 第 110–120 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动前 bbm_cam_repair_arm 函数源码"><code>static void bbm_cam_repair_arm(void)
+{
+    if (!bbm_cam_repair_ready || bbm_cam_repair_pending ||
+        bbm_cam_repair_attempted || bbm_pair_status.pair_open) {
+        return;
+    }
+    bbm_cam_repair_pending = 1;
+    if (os_timer_start(&amp;bbm_cam_repair_timer, BBM_CAM_REPAIR_DELAY_MS) != RET_OK) {
+        bbm_cam_repair_pending = 0;
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><h4 class="shelf">摄像头 · 改动后 <code>f624640</code></h4><details class="source-details function-definition" id="fn-c-main">
+<summary><code>main()</code> <span class="function-location">网络先行及低优先级启动队列</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/main.c · 第 436–490 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 main 函数源码"><code>int main(void)
+{
+    bbm_boot_mark(&quot;main&quot;);
+    mcu_watchdog_timeout(0); //打开或关闭MCU看门狗
+    sys_cpurpc_init();
+    sys_heap_info();
+    sys_cfg_load();
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+    bbm_force_repair_on_boot();
+#endif
+    sys_event_init(32);
+    sys_atcmd_init();
+
+    if (system_is_wifi_test_mode()) { // enter wifi test mode
+        sys_wifi_test_mode_init();
+        system_reboot_normal_mode();
+        OS_WORK_INIT(&amp;main_wk, watchdog_loop, 0);
+        os_run_work_delay(&amp;main_wk, 1000);
+    }else{ // normal mode
+        sys_wifi_init();
+        bbm_boot_mark(&quot;wifi_init&quot;);
+        sys_ble_init();
+        sys_network_init();
+        bbm_boot_mark(&quot;net_init&quot;);
+        do_global_ctors();
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+        sys_event_take(0xffffffff, sys_event_hdl, 0);
+        sys_wifi_pair_init();
+        bbm_cam_repair_init();
+        bbm_pair_demo();
+        if (OS_WORK_INIT(&amp;bbm_startup, bbm_cam_start_services, 0) == RET_OK &amp;&amp;
+            os_workqueue_init(&amp;bbm_background, &quot;BBM_BG&quot;, OS_TASK_PRIORITY_BELOW_NORMAL,
+                              NULL, 2048) == RET_OK &amp;&amp; bbm_background.task.hdl != NULL) {
+#if SDH_EN &amp;&amp; FS_EN
+            sdhost_set_workqueue(&amp;bbm_background);
+#endif
+            os_work_schedule(&amp;bbm_background, &amp;bbm_startup);
+        } else {
+            os_printf(KERN_WARNING &quot;[BBM BOOT] background unavailable, using MAIN\r\n&quot;);
+            bbm_cam_start_services(NULL);
+        }
+        return 0; /* Arm the PMU watchdog after the boot OTA checks as before. */
+#else
+        sys_app_init();
+        bbm_boot_mark(&quot;app_init&quot;);
+        usr_app_init();
+        bbm_boot_mark(&quot;usr_init&quot;);
+        sys_event_take(0xffffffff, sys_event_hdl, 0);
+        OS_WORK_INIT(&amp;main_wk, sys_main_loop, 0);
+        os_run_work_delay(&amp;main_wk, 1000);
+#endif
+    }
+    pmu_watchdog_timeout(8); //打开或关闭PMU看门狗, 放在sys_wifi_init之后！！
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-services">
+<summary><code>bbm_cam_start_services()</code> <span class="function-location">启动服务和看门狗</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/main.c · 第 422–433 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_cam_start_services 函数源码"><code>static int32 bbm_cam_start_services(struct os_work *work)
+{
+    (void)work;
+    sys_app_init();
+    bbm_boot_mark(&quot;app_init&quot;);
+    usr_app_init();
+    bbm_boot_mark(&quot;usr_init&quot;);
+    OS_WORK_INIT(&amp;main_wk, sys_main_loop, 0);
+    os_run_work_delay(&amp;main_wk, 1000);
+    pmu_watchdog_timeout(8);
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-sta">
+<summary><code>sys_wifi_sta_init()</code> <span class="function-location">无线驱动的信标阈值</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/wifi.c · 第 121–133 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 sys_wifi_sta_init 函数源码"><code>__init static void sys_wifi_sta_init(void)
+{
+    ieee80211_iface_create_sta(WIFI_MODE_STA, IEEE80211_BAND_2GHZ);
+    if (sys_cfgs.wifi_mode == WIFI_MODE_STA) {
+        wificfg_flush(WIFI_MODE_STA);
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+        /* STA heartbeat converts beacon intervals to whole seconds. With
+         * the screen&#x27;s 100 ms beacon a count below 10 disables detection. */
+        ieee80211_conf_set_aplost_time(WIFI_MODE_STA, 10);
+#endif
+        ieee80211_iface_start(WIFI_MODE_STA);
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-event">
+<summary><code>bbm_cam_repair_wifi_event()</code> <span class="function-location">记录上次信道，处理恢复与掉线</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/wifi_pair.c · 第 222–254 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_cam_repair_wifi_event 函数源码"><code>void bbm_cam_repair_wifi_event(uint16 evt)
+{
+    if (evt == IEEE80211_EVENT_CONNECTED) {
+        bbm_cam_drop_seen = 0;
+        bbm_cam_first_channel = (sys_status.channel &gt;= 1 &amp;&amp; sys_status.channel &lt;= 13) ?
+                                sys_status.channel : BBM_CAM_SCREEN_CHANNEL;
+        bbm_cam_keep_peer = 0;
+        bbm_cam_stopping = 0;
+        if (bbm_cam_pair_retry_ready) {
+            os_timer_stop(&amp;bbm_cam_pair_retry_timer);
+            bbm_cam_pair_retry_pending = 0;
+            os_work_cancle(&amp;bbm_cam_pair_retry_work, 0);
+        }
+        if (bbm_cam_repair_ready) {
+            os_timer_stop(&amp;bbm_cam_repair_timer);
+            bbm_cam_repair_pending = 0;
+            bbm_cam_repair_attempted = 0;
+            os_work_cancle(&amp;bbm_cam_repair_work, 0);
+        }
+    } else if ((evt == IEEE80211_EVENT_DISCONNECTED ||
+                evt == IEEE80211_EVENT_CONNECT_FAIL ||
+                evt == IEEE80211_EVENT_PAIR_FAIL) &amp;&amp; !bbm_pair_clearing &amp;&amp; !bbm_cam_stopping &amp;&amp;
+               !sys_status.wifi_connected) {
+        /* Weak RSSI alone is not a link loss. The encoder can lower its
+         * bitrate without evicting an authenticated screen or an OTA session. */
+        bbm_cam_drop_seen = 1;
+        if (!bbm_pair_status.pair_open)
+            bbm_cam_repair_attempted = 0;
+        bbm_cam_repair_arm();
+        if (!bbm_cam_pair_retry_pending)
+            bbm_cam_retry_after(BBM_PAIR_RETRY_MS);
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-work">
+<summary><code>bbm_cam_repair_work_run()</code> <span class="function-location">消抖后重新检查当前连接</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/wifi_pair.c · 第 161–182 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_cam_repair_work_run 函数源码"><code>static int32 bbm_cam_repair_work_run(struct os_work *work)
+{
+    if (!bbm_cam_repair_pending) {
+        return 0;
+    }
+    if (!bbm_cam_drop_seen || sys_status.wifi_connected ||
+        bbm_pair_status.pair_open || bbm_cam_repair_attempted) {
+        bbm_cam_repair_pending = 0;
+        return 0;
+    }
+    if (get_tcp_update_status()) {
+        if (os_timer_start(&amp;bbm_cam_repair_timer, 500U) != RET_OK)
+            bbm_cam_repair_pending = 0;
+        return 0;
+    }
+
+    bbm_cam_repair_pending = 0;
+    bbm_cam_repair_attempted = 1;
+    /* Retain the last screen during the first attempt. */
+    bbm_pair_demo();
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-prepare">
+<summary><code>bbm_cam_pair_prepare()</code> <span class="function-location">首轮信道与放开旧目标</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/wifi_pair.c · 第 85–120 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_cam_pair_prepare 函数源码"><code>void bbm_cam_pair_prepare(void)
+{
+    uint8 channel = bbm_cam_first_channel;
+    bbm_cam_first_channel = 0;
+    bbm_cam_stopping = 0;
+    bbm_cam_auth_grace = 0;
+    bbm_cam_keep_peer = 0;
+    wifi_pair.pair_sucess = 0;
+    if (sys_cfgs.wifi_mode == WIFI_MODE_STA &amp;&amp; !sys_status.wifi_connected) {
+        if (channel &gt;= 1 &amp;&amp; channel &lt;= 13 &amp;&amp; bbm_cam_retry_after(BBM_CAM_FAST_PAIR_MS)) {
+            bbm_cam_keep_peer = !IS_ZERO_ADDR(sys_cfgs.bssid);
+            ieee80211_conf_set_channel(WIFI_MODE_STA, channel);
+            if (ieee80211_conf_get_channel(WIFI_MODE_STA) == channel) {
+                /* The SDK samples the fixed-channel setting at PAIR_START.
+                 * Only pin one bounded window, never replace the channel list. */
+                ieee80211_conf_set_pair_channel(WIFI_MODE_STA, channel);
+                os_printf(KERN_NOTICE &quot;[BBM PAIR] first channel=%u window=%u ms\r\n&quot;,
+                          channel, BBM_CAM_FAST_PAIR_MS);
+            }
+            return;
+        }
+        /* The fast window expired or authentication failed. Release only
+         * the stale target. Do not disassociate or send a second pair-stop. */
+        if ((!IS_ZERO_ADDR(sys_cfgs.bssid) || sys_cfgs.ssid[0]) &amp;&amp;
+            !sys_status.wifi_connected &amp;&amp; !get_tcp_update_status()) {
+            bbm_pair_clearing = 1;
+            bbm_clear_sta_target();
+            os_memset(sys_status.bssid, 0, sizeof(sys_status.bssid));
+            sys_status.dhcpc_done = 0;
+            bbm_cam_pair_save();
+            bbm_pair_clearing = 0;
+        }
+        ieee80211_conf_set_pair_channel(WIFI_MODE_STA, 0);
+    }
+    bbm_cam_retry_after(BBM_PAIR_RETRY_MS);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-retry">
+<summary><code>bbm_cam_pair_retry_work_run()</code> <span class="function-location">认证宽限和停止配对的异步处理</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/wifi_pair.c · 第 122–152 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_cam_pair_retry_work_run 函数源码"><code>static int32 bbm_cam_pair_retry_work_run(struct os_work *work)
+{
+    (void)work;
+    if (sys_status.wifi_connected || bbm_cam_pair_retry_pending) {
+        return 0;
+    }
+    if (get_tcp_update_status()) {
+        bbm_cam_retry_after(500U);
+        return 0;
+    }
+    if (wifi_pair.pair_sucess &amp;&amp; !bbm_cam_auth_grace) {
+        /* A match near the deadline must finish authentication. */
+        bbm_cam_auth_grace = 1;
+        bbm_cam_retry_after(3000U);
+        return 0;
+    }
+    if (bbm_pair_status.pair_open &amp;&amp; bbm_cam_stopping &lt; 20U) {
+        /* Stop is asynchronous. Wait for PAIR_DONE before starting again,
+         * with a bounded fallback for a missing completion indication. */
+        if (bbm_cam_stopping++ == 0)
+            sys_wifi_pair_start(sys_cfgs.wifi_mode, 0);
+        bbm_cam_retry_after(50U);
+        return 0;
+    }
+    if (sys_status.wifi_connected)
+        return 0;
+    os_printf(KERN_NOTICE &quot;[BBM PAIR] no Wi-Fi peer, resume channel search\r\n&quot;);
+    bbm_pair_status.pair_open = 0;
+    bbm_pair_demo();
+    return 0;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-sd">
+<summary><code>sdhost_schedule()</code> <span class="function-location">后续探卡任务选择工作队列</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · sdk/lib/sdhost/sdhost.c · 第 1635–1642 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 sdhost_schedule 函数源码"><code>static void sdhost_schedule(uint32 delay_ms)
+{
+    if (sdhost_queue) {
+        os_work_schedule_delay(sdhost_queue, &amp;sdhost_wk.wk, delay_ms);
+    } else {
+        os_run_work_delay(&amp;sdhost_wk.wk, delay_ms);
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-usb">
+<summary><code>file_ota_udisk()</code> <span class="function-location">U 盘物理连接检测与挂载等待</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · sdk/app/update/file_ota.c · 第 191–335 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 file_ota_udisk 函数源码"><code>void file_ota_udisk(void)
+{
+    void *fp = NULL;
+    uint8 *cache;
+    uint32_t file_size;
+    uint32_t image_size = 0;
+    uint32_t left;
+    uint32_t read_size;
+    uint32_t wait_ms = 0;
+    int32_t res;
+
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; USB_EN &amp;&amp; USB_HOST_EN &amp;&amp; UDISK_OTA_EN &amp;&amp; !BBM_PC_RTSP_EN
+    /* Match the screen&#x27;s connect IRQ grace period. Keep the full mount
+     * window for attached drives and when no port status is available. */
+    struct hgusb20_dev *usb = (struct hgusb20_dev *)dev_get(HG_USBDEV_DEVID);
+    if (usb) {
+        while (wait_ms &lt; 600U &amp;&amp; !hgusb20_is_device_online(usb)) {
+            mcu_watchdog_feed();
+            os_sleep_ms(UDISK_OTA_POLL_MS);
+            wait_ms += UDISK_OTA_POLL_MS;
+        }
+        if (!hgusb20_is_device_online(usb)) {
+            os_printf(&quot;udisk ota: no device at startup\n&quot;);
+            return;
+        }
+        wait_ms = 0;
+    }
+#endif
+    while (wait_ms &lt; UDISK_OTA_WAIT_MS) {
+        fp = osal_fopen(UDISK_OTA_FILE, &quot;rb&quot;);
+        if (fp) {
+            break;
+        }
+        mcu_watchdog_feed();
+        os_sleep_ms(UDISK_OTA_POLL_MS);
+        wait_ms += UDISK_OTA_POLL_MS;
+    }
+
+    if (!fp) {
+        os_printf(&quot;udisk ota: no update package\n&quot;);
+        return;
+    }
+
+    file_size = osal_fsize(fp);
+    if (file_size &lt; 1024) {
+        os_printf(&quot;udisk ota: file size %d too small\n&quot;, file_size);
+        osal_fclose(fp);
+        return;
+    }
+
+    {
+        // 头链按官方 fwinfo 接口解析，避免手写字段偏移
+        static uint8 hdr[256];
+        int32_t err = 0;
+        uint32_t code_off;
+        uint32_t code_total;
+        uint16 pkg_crc;
+        uint16 run_crc;
+
+        os_memset(hdr, 0, sizeof(hdr));
+        osal_fread(hdr, sizeof(hdr), 1, fp);
+        osal_fseek(fp, 0);
+        if ((hdr[0] | (hdr[1] &lt;&lt; 8)) != FWINFO_BOOT_HDR) {
+            os_printf(&quot;udisk ota: bad firmware header\n&quot;);
+            osal_fclose(fp);
+            return;
+        }
+
+        code_off   = fwinfo_get_fw_code_offset(hdr, &amp;err);
+        code_total = fwinfo_get_fw_lenght(hdr, &amp;err);
+        os_printf(&quot;udisk ota: pkg svn %d sdk %d run 0x%x off 0x%x total 0x%x\n&quot;,
+                  fwinfo_get_fw_svn_version(hdr, &amp;err),
+                  fwinfo_get_fw_sdk_version(hdr, &amp;err),
+                  fwinfo_get_fw_run_addr(hdr, &amp;err),
+                  code_off, code_total);
+        os_printf(&quot;udisk ota: local svn %d\n&quot;, svn_version);
+
+        image_size = code_total;
+        if ((image_size == 0) || (image_size &gt; file_size)) {
+            os_printf(&quot;udisk ota: bad image size %d/%d\n&quot;, image_size, file_size);
+            osal_fclose(fp);
+            return;
+        }
+        os_printf(&quot;udisk ota: image %d of file %d\n&quot;, image_size, file_size);
+
+        // 与当前运行固件比对，同一份不再重复升级
+        pkg_crc = ((struct fwinfo_hdr *)hdr)-&gt;boot.boot_data_crc;
+        run_crc = get_code_crc16();
+        os_printf(&quot;udisk ota: pkg crc16 0x%x running crc16 0x%x\n&quot;, pkg_crc, run_crc);
+        if ((pkg_crc != 0) &amp;&amp; (pkg_crc == run_crc)) {
+            os_printf(&quot;udisk ota: same firmware, skip\n&quot;);
+            osal_fclose(fp);
+            return;
+        }
+    }
+
+    cache = (uint8 *)os_malloc(OTA_CACHE_SIZE);
+    if (!cache) {
+        os_printf(&quot;udisk ota: no cache mem\n&quot;);
+        osal_fclose(fp);
+        return;
+    }
+
+    res = psram_update_to_flash_app_init();
+    if (res) {
+        os_printf(&quot;udisk ota: psram init fail %d\n&quot;, res);
+        os_free(cache);
+        osal_fclose(fp);
+        return;
+    }
+
+    res = psram_update_to_flash_app_begin(image_size);
+    if (res) {
+        os_printf(&quot;udisk ota: psram begin fail %d\n&quot;, res);
+        psram_update_to_flash_app_abort();
+        os_free(cache);
+        osal_fclose(fp);
+        return;
+    }
+
+    left = image_size;
+    while (left) {
+        read_size = (left &lt; OTA_CACHE_SIZE) ? left : OTA_CACHE_SIZE;
+        osal_fread(cache, read_size, 1, fp);
+        if (psram_update_to_flash_app_write(cache, read_size)) {
+            os_printf(&quot;udisk ota: psram write fail, left %d\n&quot;, left);
+            break;
+        }
+        mcu_watchdog_feed();
+        left -= read_size;
+    }
+
+    os_free(cache);
+    osal_fclose(fp);
+
+    if (left) {
+        // 暂存失败：释放已占用的 PSRAM，正常进入业务，不重启
+        psram_update_to_flash_app_abort();
+        os_printf(&quot;udisk ota: staging failed, continue boot\n&quot;);
+        return;
+    }
+
+    os_printf(&quot;udisk ota: psram ready, hand to loader\n&quot;);
+    psram_update_to_flash_app_finish(1);
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-dhcp">
+<summary><code>sys_event_hdl_dhcp()</code> <span class="function-location">申请地址与通知 TCP 线程</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · project/events.c · 第 38–95 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 sys_event_hdl_dhcp 函数源码"><code>static void sys_event_hdl_dhcp(uint32 event_id, uint32 data, uint32 priv)
+{
+    switch (event_id) {
+        case SYS_EVENT(SYS_EVENT_WIFI, SYSEVT_WIFI_CONNECTTED):
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+            if (!sys_status.wifi_connected) break;
+#endif
+            bbm_boot_mark(&quot;wifi_conn&quot;);
+            if (sys_cfgs.dhcpc_en) {
+                sys_status.dhcpc_done = 0;
+                lwip_netif_set_dhcp2(&quot;w0&quot;, 1);
+                os_printf(KERN_NOTICE&quot;wifi connected, start dhcp client ...\r\n&quot;);
+            }
+            // if(sys_cfgs.wifi_mode == WIFI_MODE_STA) {
+            //     ieee80211_conf_get_ssid(sys_cfgs.wifi_mode, sys_cfgs.ssid);
+            //     ieee80211_conf_get_psk(sys_cfgs.wifi_mode, sys_cfgs.psk);
+            //     sys_cfgs.key_mgmt = ieee80211_conf_get_keymgmt(sys_cfgs.wifi_mode);
+            //     syscfg_save();
+            // }
+            if(sys_cfgs.wifi_mode == WIFI_MODE_STA &amp;&amp; !bbm_pair_clearing &amp;&amp; sys_cfgs.ssid[0]) {
+                ieee80211_conf_get_ssid(sys_cfgs.wifi_mode, sys_cfgs.ssid);
+                ieee80211_conf_get_psk(sys_cfgs.wifi_mode, sys_cfgs.psk);
+                sys_cfgs.key_mgmt = ieee80211_conf_get_keymgmt(sys_cfgs.wifi_mode);
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+                bbm_cam_pair_save();
+#else
+                syscfg_save();
+#endif
+            }
+
+
+
+
+            break;
+
+        case SYS_EVENT(SYS_EVENT_NETWORK, SYSEVT_LWIP_DHCPC_DONE): {
+            struct netif *nif = netif_find(&quot;w0&quot;);
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+            if (!nif || data != (uint32)nif || !sys_status.wifi_connected ||
+                !nif-&gt;ip_addr.addr) break;
+#endif
+            sys_status.dhcpc_done = 1;
+            sys_status.dhcpc_result.ipaddr  = nif-&gt;ip_addr.addr;
+            sys_status.dhcpc_result.netmask = nif-&gt;netmask.addr;
+            sys_status.dhcpc_result.svrip   = 0;
+            sys_status.dhcpc_result.router  = nif-&gt;gw.addr;
+            sys_status.dhcpc_result.dns1    = (dns_getserver(0))-&gt;addr;
+            sys_status.dhcpc_result.dns2    = (dns_getserver(1))-&gt;addr;
+            bbm_boot_mark(&quot;dhcp_done&quot;);
+#if defined(SYS_APP_BBM_CAM) &amp;&amp; SYS_WIFI_PAIR &amp;&amp; !BBM_PC_RTSP_EN
+            bbm_cam_tcp_link_event(0);
+#endif
+            os_printf(KERN_NOTICE&quot;dhcp done, ip:&quot;IPSTR&quot;, mask:&quot;IPSTR&quot;, gw:&quot;IPSTR&quot;\r\n&quot;,
+                      IP2STR_N(nif-&gt;ip_addr.addr), IP2STR_N(nif-&gt;netmask.addr), IP2STR_N(nif-&gt;gw.addr));
+        }
+        break;
+    }
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-connect">
+<summary><code>bbm_connect_screen()</code> <span class="function-location">连接可写后检查套接字错误</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · sdk/app/babyprotocol/babyprotocol_client_h264.c · 第 1049–1068 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_connect_screen 函数源码"><code>static int bbm_connect_screen(struct sockaddr_in *addr)
+{
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	int nonblock = 1, error = 0;
+	socklen_t len = sizeof(error);
+
+	if (fd &lt; 0)
+		return -1;
+	if (ioctlsocket(fd, FIONBIO, &amp;nonblock) &lt; 0)
+		goto failed;
+	if (connect(fd, (struct sockaddr *)addr, sizeof(*addr)) &lt; 0 &amp;&amp;
+	    (get_errno() != EINPROGRESS || socket_isready(-1, fd, 400) &lt;= 0))
+		goto failed;
+	if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &amp;error, &amp;len) &lt; 0 || error)
+		goto failed;
+	return fd;
+failed:
+	closesocket(fd);
+	return -1;
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-tcp">
+<summary><code>tcp_handle_client_thread()</code> <span class="function-location">同一线程持有、读写和关闭会话</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · sdk/app/babyprotocol/babyprotocol_client_h264.c · 第 1075–1181 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 tcp_handle_client_thread 函数源码"><code>void tcp_handle_client_thread(void)
+{
+	uint32_t connect_fail_count = 0, last_fail_log = 0, last_link_log = 0;
+	struct sockaddr_in addr;
+	os_memset(&amp;addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(6001);
+	addr.sin_addr.s_addr = inet_addr(&quot;192.168.169.1&quot;);
+
+	for (;;) {
+		uint32_t generation, last_heartbeat;
+		int fd;
+		connect_cfg_head header;
+		uint32_t received = 0;
+
+		while (!bbm_network_ready()) {
+			bbm_disc_pwr_check();
+			/* DHCP and link callbacks wake this wait immediately. The
+			 * timeout only services idle power and missed notifications. */
+			net_tcp_sema_down(500);
+		}
+		generation = bbm_link_generation;
+		fd = bbm_connect_screen(&amp;addr);
+		if (fd &lt; 0 || generation != bbm_link_generation || !bbm_network_ready()) {
+			if (fd &gt;= 0)
+				closesocket(fd);
+			connect_fail_count++;
+			if (connect_fail_count == 1 ||
+			    (uint32_t)(os_jiffies() - last_fail_log) &gt;= (uint32_t)os_msecs_to_jiffies(5000)) {
+				os_printf(KERN_NOTICE &quot;[BBM TCP] camera connect failed count=%u wifi=%u rssi=%d dhcp=%u\r\n&quot;,
+				          connect_fail_count, sys_status.wifi_connected,
+				          sys_status.rssi, sys_status.dhcpc_done);
+				last_fail_log = os_jiffies();
+			}
+			bbm_disc_pwr_check();
+			net_tcp_sema_down(connect_fail_count &lt;= 10 ? 100 : 500);
+			continue;
+		}
+
+		heartbeat = 0;
+		bbm_tcp_write_failed = 0;
+		if (src_filter_type != FSTYPE_H264_FILE)
+			live_wait_i_frame = 1;
+		tcp_connect_fd = fd;
+		os_printf(KERN_NOTICE &quot;[BBM TCP] camera connected fd=%d attempts=%u rssi=%d\r\n&quot;,
+		          fd, connect_fail_count + 1, sys_status.rssi);
+		connect_fail_count = 0;
+		bbm_boot_mark(&quot;tcp_ready&quot;);
+		bbm_disc_since = 0;
+		client_addr = addr.sin_addr.s_addr;
+		last_heartbeat = os_jiffies();
+		bbm_send_connect_header();
+		if (!bbm_tcp_write_failed) {
+			bbm_status_report_tick();
+			bbm_idle_powerup();
+		}
+
+		while (!bbm_tcp_write_failed &amp;&amp; generation == bbm_link_generation &amp;&amp; bbm_network_ready()) {
+			uint32_t now = os_jiffies();
+			uint32_t elapsed = (uint32_t)os_jiffies_to_msecs(now - last_heartbeat);
+			int32 peers;
+			if (elapsed &lt; 1000) {
+				/* Bound link-loss latency while keeping one-second heartbeats.
+				 * Read just the missing suffix of this fixed-size TCP frame.
+				 * Coalesced frames remain readable for the next iteration. */
+				int ready = socket_isready(fd, -1, elapsed &lt; 900 ? 100 : 1000 - elapsed);
+				if (ready &lt; 0 || generation != bbm_link_generation)
+					break;
+				if (ready &gt; 0) {
+					int n = recv(fd, (uint8_t *)&amp;header + received, sizeof(header) - received, 0);
+					if (n &lt; 0 &amp;&amp; get_errno() == EWOULDBLOCK)
+						continue;
+					if (n &lt;= 0) {
+						os_printf(KERN_NOTICE &quot;[BBM TCP] camera read closed ret=%d wifi=%u rssi=%d\r\n&quot;,
+						          n, sys_status.wifi_connected, sys_status.rssi);
+						break;
+					}
+					received += n;
+					if (received == sizeof(header)) {
+						bbm_handle_connect_header(&amp;header);
+						received = 0;
+					}
+				}
+				continue;
+			}
+			peers = ieee80211_conf_get_stacnt(WIFI_MODE_STA);
+			if (!peers)
+				break;
+			if ((uint32_t)(now - last_link_log) &gt;= (uint32_t)os_msecs_to_jiffies(5000)) {
+				os_printf(KERN_NOTICE &quot;[BBM LINK] camera wifi=%u peer=%d tcp=%u rssi=%d dhcp=%u\r\n&quot;,
+				          sys_status.wifi_connected, peers, tcp_connect_fd &gt;= 0,
+				          sys_status.rssi, sys_status.dhcpc_done);
+				last_link_log = now;
+			}
+			last_heartbeat = now;
+			bbm_send_connect_header();
+			if (!bbm_tcp_write_failed)
+				bbm_status_report_tick();
+		}
+
+		tcp_connect_fd = -1;
+		closesocket(fd);
+		bbm_disc_pwr_check();
+		if (bbm_network_ready())
+			net_tcp_sema_down(100);
+	}
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details><details class="source-details function-definition" id="fn-c-head">
+<summary><code>bbm_handle_connect_header()</code> <span class="function-location">收到设备号后立即回报并请求关键帧</span></summary>
+<div class="source-ref">摄像头 · 改动后 · f624640 · sdk/app/babyprotocol/babyprotocol_client_h264.c · 第 869–903 行</div>
+<pre class="source-block" tabindex="0" aria-label="摄像头 · 改动后 bbm_handle_connect_header 函数源码"><code>static void bbm_handle_connect_header(const connect_cfg_head *header)
+{
+	struct vpp_device *vpp_dev;
+	switch (header-&gt;type) {
+	case 0:
+		heartbeat++;
+		break;
+	case 2:
+		bbm_select_resolution(header-&gt;w, header-&gt;h);
+		if (!client_dev_magic &amp;&amp; header-&gt;dev_magic) {
+			client_dev_magic = header-&gt;dev_magic;
+			/* The screen allocates its receive buffer on type 1. Confirm
+			 * the new ID now without advancing the periodic battery tick. */
+			bbm_send_connect_header();
+			if (src_filter_type != FSTYPE_H264_FILE)
+				bbm_request_i_frame(bbm_live_source(w_gol, h_gol));
+		}
+		break;
+	case 3:
+	case 4:
+		vpp_dev = (struct vpp_device *)dev_get(HG_VPP_DEVID);
+		if (!vpp_dev)
+			break;
+		if (header-&gt;type == 3) {
+			bbm_request_i_frame(bbm_live_source(w_gol, h_gol));
+			vpp_open(vpp_dev);
+		} else {
+			vpp_close(vpp_dev);
+		}
+		break;
+	case 5:
+		client_dev_magic = header-&gt;dev_magic;
+		break;
+	}
+}</code></pre>
+<a class="return" href="#function-source-index">返回函数索引</a></details>
+<details class="source-details" id="timing-script"><summary><code>bbm_link_timing.py</code> <span class="function-location">离线串口统计脚本</span></summary>
+<p class="source-ref">屏幕 · 71c09c8 · tools/bbm_link_timing.py · Python 3 标准库</p>
+<pre class="source-block" tabindex="0" aria-label="双端串口统计脚本"><code>&quot;&quot;&quot;Read BBM UART captures. All times are firmware ticks in ms, not PC timestamps.&quot;&quot;&quot;
+
+import argparse
+from collections import defaultdict
+from pathlib import Path
+import re
+from statistics import median
+
+
+BOOT = {&quot;flash xip enable&quot;: &quot;flash&quot;, &quot;CPU0 init!&quot;: &quot;cpu&quot;}
+SCREEN = {
+    **BOOT,
+    &quot;[BBM PAIR] boot: start pairing&quot;: &quot;start&quot;,
+    &quot;[BBM PAIR] boot: clear saved pairing&quot;: &quot;boot_clear&quot;,
+    &quot;bbm_pair_status  IEEE80211_EVENT_PAIR_START&quot;: &quot;PAIR_START&quot;,
+    &quot;[BBM LINK] connected if=2&quot;: &quot;WiFi&quot;,
+    &quot;[BBM LINK] disconnected if=2&quot;: &quot;drop&quot;,
+    &quot;[BBM TCP] screen accepted&quot;: &quot;TCP&quot;,
+    &quot;[BBM VIDEO] IDR ready&quot;: &quot;IDR&quot;,
+    &quot;[BBM LINK] screen state=video_ok&quot;: &quot;video_ok&quot;,
+    &quot;[BBM VIDEO] first YUV&quot;: &quot;YUV&quot;,
+    &quot;[BBM PAIR] link weak/lost: clear and pair&quot;: &quot;reclear&quot;,
+}
+CAMERA = {
+    **BOOT,
+    &quot;[BBM PAIR] cleared saved pairing for this boot&quot;: &quot;boot_clear&quot;,
+    &quot;[BBM LINK] disconnected if=1&quot;: &quot;drop&quot;,
+    &quot;[BBM PAIR] PAIR_START, ifidx=1&quot;: &quot;pair&quot;,
+    &quot;[BBM PAIR] PAIR_SUCCESS&quot;: &quot;success&quot;,
+    &quot;[BBM LINK] connected if=1&quot;: &quot;connected&quot;,
+    &quot;wifi connected, start dhcp&quot;: &quot;dhcp_start&quot;,
+    &quot;dhcp done, ip:&quot;: &quot;dhcp_done&quot;,
+    &quot;[BBM TCP] camera connected&quot;: &quot;tcp&quot;,
+}
+
+
+def read_uart(path):
+    # The serial tool wraps arbitrary byte chunks, even inside ticks and tags.
+    data = path.read_text(encoding=&quot;utf-8-sig&quot;, errors=&quot;replace&quot;)
+    chunks = re.findall(r&quot;^【RX】\[[^\]]+\] (.*)$&quot;, data, re.MULTILINE)
+    return &quot;&quot;.join(chunks) if chunks else data
+
+
+def events(data, labels):
+    pattern = r&quot;\[(\d+)\](&quot; + &quot;|&quot;.join(map(re.escape, labels)) + &quot;)&quot;
+    for match in re.finditer(pattern, data):
+        yield int(match[1]), labels[match[2]]
+
+
+def boots(data, labels, pair_tag):
+    # A capture can begin mid-session. Only an explicit boot starts a row.
+    row = None
+    for tick, tag in events(data, labels):
+        if tag in (&quot;flash&quot;, &quot;cpu&quot;, &quot;boot_clear&quot;, &quot;start&quot;):
+            if row is None or tag in row or &quot;start&quot; in row or pair_tag in row:
+                if row is not None:
+                    yield row
+                row = defaultdict(list)
+        if row is not None:
+            row[tag].append(tick)
+    if row is not None:
+        yield row
+
+
+def screen_boots(data):
+    return boots(data, SCREEN, &quot;PAIR_START&quot;)
+
+
+def report_screen(data):
+    drop = None
+    for tick, tag in events(data, SCREEN):
+        if tag == &quot;drop&quot;:
+            drop = tick
+        elif tag == &quot;PAIR_START&quot; and drop is not None and tick &gt;= drop:
+            print(f&quot;屏幕板  DISCONNECTED -&gt; PAIR_START  {drop} -&gt; {tick}  {tick-drop} ms&quot;)
+            drop = None
+        elif tag in (&quot;flash&quot;, &quot;cpu&quot;, &quot;boot_clear&quot;, &quot;start&quot;, &quot;WiFi&quot;, &quot;TCP&quot;):
+            drop = None
+    stages = (&quot;PAIR_START&quot;, &quot;WiFi&quot;, &quot;TCP&quot;, &quot;IDR&quot;, &quot;video_ok&quot;, &quot;YUV&quot;)
+    rows = list(screen_boots(data))
+    if not rows:
+        print(&quot;屏幕板  未捕获启动标记&quot;)
+        return
+    print(&quot;屏幕板  各阶段首次出现的启动时间 (ms)，- 表示缺失，+ 表示重复次数&quot;)
+    print(&quot;启动&quot;, *(f&quot;{key:&gt;10}&quot; for key in stages), &quot; boot_clear reclear  pair+ WiFi+ TCP+&quot;)
+    for number, row in enumerate(rows, 1):
+        first = [f&quot;{row[key][0] if row[key] else &#x27;-&#x27;:&gt;10}&quot; for key in stages]
+        repeats = [max(0, len(row[key]) - 1) for key in stages[:3]]
+        print(f&quot;{number:4}&quot;, *first, f&quot;{len(row[&#x27;boot_clear&#x27;]):11} {len(row[&#x27;reclear&#x27;]):7}&quot;,
+              *(f&quot;{n:5}&quot; for n in repeats))
+    starts = [r[&quot;PAIR_START&quot;][0] for r in rows if r[&quot;PAIR_START&quot;]]
+    print(f&quot;1 秒内进入配对 {sum(t &lt;= 1000 for t in starts)}/{len(starts)}  &quot;
+          f&quot;缺失 {len(rows) - len(starts)}  运行中自动清配对 {sum(len(r[&#x27;reclear&#x27;]) for r in rows)} 次&quot;)
+
+
+def report_camera(data):
+    rows = list(boots(data, CAMERA, &quot;pair&quot;))
+    if rows:
+        starts = [row[&quot;pair&quot;][0] for row in rows if row[&quot;pair&quot;]]
+        print(&quot;摄像头  开机首次 PAIR_START (ms)&quot;,
+              *(row[&quot;pair&quot;][0] if row[&quot;pair&quot;] else &quot;-&quot; for row in rows))
+        print(f&quot;1 秒内进入配对 {sum(t &lt;= 1000 for t in starts)}/{len(starts)}  &quot;
+              f&quot;缺失 {len(rows) - len(starts)}&quot;)
+    else:
+        print(&quot;摄像头  未捕获启动标记&quot;)
+    print(&quot;摄像头  DISCONNECTED -&gt; PAIR_START (ms)&quot;)
+    pending = None
+    drops = pairs = 0
+    delays = []
+    intervals = defaultdict(list)
+    previous = {&quot;dhcp_start&quot;: &quot;connected&quot;, &quot;dhcp_done&quot;: &quot;dhcp_start&quot;, &quot;tcp&quot;: &quot;dhcp_done&quot;}
+    last = None
+    for tick, tag in events(data, CAMERA):
+        # Do not join timestamps across two associations, a reboot or a missing step.
+        if last and previous.get(tag) == last[0] and tick &gt;= last[1]:
+            intervals[tag].append(tick - last[1])
+        last = (tag, tick)
+        if tag == &quot;drop&quot;:
+            drops += 1
+            pending = tick
+        else:
+            # Any boot or successful connection invalidates a stale disconnect.
+            if tag == &quot;pair&quot;:
+                pairs += 1
+                if pending is not None and tick &gt;= pending:
+                    delays.append(tick - pending)
+                    print(f&quot;  {pending} -&gt; {tick}  {tick - pending:5} ms&quot;)
+            pending = None
+    print(f&quot;有效 {len(delays)}  未匹配 DISCONNECTED {drops-len(delays)}  &quot;
+          f&quot;未匹配 PAIR_START {pairs-len(delays)}&quot;)
+    if delays:
+        print(f&quot;最短 {min(delays)}  中位 {median(delays):g}  最长 {max(delays)} ms  &quot;
+              f&quot;超过 1 秒 {sum(d &gt; 1000 for d in delays)}/{len(delays)}&quot;)
+    for tag, source in previous.items():
+        values = intervals[tag]
+        if values:
+            print(f&quot;  {source} -&gt; {tag}  n={len(values)}  最短 {min(values)}  &quot;
+                  f&quot;中位 {median(values):g}  最长 {max(values)} ms&quot;)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(&quot;paths&quot;, nargs=&quot;+&quot;, type=Path, help=&quot;UART log file or directory of .txt files&quot;)
+    for path in parser.parse_args().paths:
+        for file in sorted(path.glob(&quot;*.txt&quot;)) if path.is_dir() else [path]:
+            data = read_uart(file)
+            print(f&quot;\n{file.name}&quot;)
+            # COM labels can be reversed. Use the firmware&#x27;s own role-specific tags.
+            if &quot;screen state=&quot; in data or any(
+                tag in data for tag, stage in SCREEN.items()
+                if stage in (&quot;start&quot;, &quot;PAIR_START&quot;, &quot;WiFi&quot;, &quot;TCP&quot;, &quot;IDR&quot;, &quot;YUV&quot;)
+            ):
+                report_screen(data)
+            elif &quot;camera wifi=&quot; in data or any(tag in data for tag in CAMERA if tag not in BOOT):
+                report_camera(data)
+            else:
+                print(&quot;未识别设备角色，跳过&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</code></pre></details></section>
+<h2 id="summary">三、总结｜下次遇到重连慢，先找最早偏离预期的事件</h2>
+<h3>1. 两个样本留下的排查方法</h3>
+<p>B1 中最有价值的是 <code>page=C</code> 跟 <code>clear and pair</code> 相差 499 ms。B4 中最有价值的是 <code>wifi_peer_missing</code> 和 <code>frame_age_ms=34</code> 同时出现。前者帮我们找到了定时器的起点，后者让我们回到打印日志的那行代码，弄清楚它到底检查了什么。</p>
+<p>排查时可以先问三个问题。对端第一次请求到达时，我准备好了吗？建链过程中，谁有权限把这次连接清掉？如果数据已经到了，还有哪一个条件会挡住显示？把这三件事答清楚，再调整超时和任务调度，效果才容易验证。</p>
+<h3>2. 换一套主控或无线 SDK，哪些经验可以复用</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>通用做法</th>
+<th>本项目中的例子</th>
+<th>换平台先核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分离物理事件和应用事件</td>
+<td>拔电、驱动掉线、启动配对分开记录</td>
+<td>信标周期、丢失阈值单位、固件探测与回调调度</td>
+</tr>
+<tr>
+<td>允许能并行的启动步骤重叠</td>
+<td>配对在 LCD 前发起，媒体保留升级检查</td>
+<td>射频供电、网络栈、事件注册和升级写入的真实依赖</td>
+</tr>
+<tr>
+<td>确认正在通信的是谁</td>
+<td>本次连接的 MAC 与有效授权槽匹配</td>
+<td>SDK 的成功和停止事件参数、地址类型、设备数量</td>
+</tr>
+<tr>
+<td>区分新连接和稳定播放</td>
+<td>首帧 1800 ms，后续断帧 700 ms</td>
+<td>分辨率、帧率、关键帧间隔、丢包和低照度曝光带来的帧间隔</td>
+</tr>
+<tr>
+<td>让资源由固定线程管理</td>
+<td>LVGL 切页，套接字线程关闭连接</td>
+<td>队列优先级、锁占用、回调能否阻塞、旧会话清理顺序</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="bench">3. 留一份能验收“一秒”的板测记录</h3>
+<h4>(1) 同一场景改动前后各跑一轮</h4>
+<p>用同一段录像同时拍到断电指示和屏幕，或用同一台逻辑分析仪记录电源边沿和事件 GPIO。两端保留带会话号的串口。给镜头前放一个持续变化的秒表，能分清重新出现的是旧画面还是新帧。测试启动页与首次引导页时，单独记下它们结束的时刻。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表，可横向滚动"><table>
+<thead>
+<tr>
+<th>工况</th>
+<th>每轮记录什么</th>
+<th>重点检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只重启屏幕、只重启摄像头、两端同时冷启</td>
+<td>各板供电 → 配对开始，另记首次关联和首个可见新帧</td>
+<td>两端分别统计 1000 ms 内进配对的次数</td>
+</tr>
+<tr>
+<td>稳定出图后拔掉摄像头电源</td>
+<td>断电 → 屏幕实际显示断联页，同时记最后完整帧和驱动断联回调</td>
+<td>用户看到断联是否在 1000 ms 内，旧画面停留多久</td>
+</tr>
+<tr>
+<td>屏幕掉电后重新上电</td>
+<td>摄像头收到断联 → 重新搜索，屏幕可用 → 两端重新关联</td>
+<td>区分对端尚未上电、信道搜索和认证</td>
+</tr>
+<tr>
+<td>短暂遮挡、弱信号、单独断开 TCP</td>
+<td>断帧时长、会话号、授权表变化和恢复画面</td>
+<td>避免误清配对、长时间冻结、旧会话误关新连接</td>
+</tr>
+<tr>
+<td>超过 10 秒离线、非默认信道、旁边有第二套设备</td>
+<td>省电唤醒、首轮搜索、回退、绑定对象和首帧</td>
+<td>能恢复采集与对讲，设备不串连</td>
+</tr>
+<tr>
+<td>插慢启动 U 盘、SD 热插拔、按键和亮度操作</td>
+<td>升级识别、挂载结果、输入响应、连接状态</td>
+<td>关键业务仍能工作，界面不被探卡和升级等待拖住</td>
+</tr>
+</tbody>
+</table></div>
+<h4>(2) 可以直接复制的记录栏</h4>
+<pre><code class="language-text">日期 / 板号 / 屏幕固件 / 摄像头固件 / 信道 / 测试距离 / 录像帧率
+场景 / 轮次 / 是否首次引导 / USB 与 SD 状态
+屏幕供电 → PAIR_START            ____ ms
+摄像头供电 → PAIR_START          ____ ms
+对端断电 → 实际显示断联页         ____ ms
+驱动 DISCONNECTED → PAIR_START   ____ ms
+对端重新可用 → Wi-Fi 关联         ____ ms
+关联 → 启动 DHCP → 地址就绪       ____ / ____ ms
+地址就绪 → TCP → IDR → YUV 入队   ____ / ____ / ____ ms
+对端重新可用 → LCD 可见新画面     ____ ms
+会话号 / 主动清除次数 / 异常或缺失原因
+</code></pre>
+<p>每个工况单独报告有效样本数、超时次数、中位数和最大值。未完成、录像缺失和无需重新配对的直连样本分别标明。两端事件分属不同计时时钟时，先对时，或只计算各自板内的间隔。</p>
+<p>屏幕工程内的 <a href="#timing-script"><code>bbm_link_timing.py</code></a> 能读取四份日志。命令从屏幕仓库根目录执行，最后一个参数换成实际日志目录。它会识别两端角色、合并串口分行，并列出缺失事件。旧日志中屏幕有两次仅 2～5 ms 就再次报告配对开始，均发生在程序主动清配对附近，不能据此评价物理断电检测。</p>
+<pre><code class="language-shell">python -B -X utf8 tools/bbm_link_timing.py &quot;串口日志目录&quot;
+</code></pre>
+<h3 id="codex-prompt">4. 可复制的双端重连排查提示词</h3>
+<div class="prompt-actions"><button class="prompt-copy" type="button" id="copy-codex-prompt" hidden>复制提示词</button><span id="copy-codex-prompt-status" role="status" aria-live="polite"></span></div><pre class="source-block prompt-text" id="codex-prompt-text" tabindex="0" aria-label="复用提示词"><code>请结合两端固件源码和同一轮串口记录，排查屏幕与摄像头反复重连慢的问题。先根据 AP、STA、DHCP 和 TCP 的行为确认设备角色，保留每次启动与会话边界。只做分析时不要编译、烧录或修改固件。
+
+一、量出客户能感受到的时间
+分别统计供电到 PAIR_START、物理掉电到屏幕提示、驱动报告断联到启动恢复、对端重新可用到新画面。记录 Wi-Fi、DHCP、TCP、关键帧、首帧入队和页面事件。不同设备的开机计数分别计算，缺失的供电边沿和实际出图时刻请注明。
+
+二、沿故障样本查源码
+选一次刚连上又断开的记录和一次首帧最慢的记录，逐条标出哪个任务启动定时器、哪个条件清除授权、哪个线程关闭套接字，以及哪一个状态阻止视频显示。检查首帧等待与播放中断帧是否共用阈值，检查探卡、升级、写配置和日志是否占用网络事件队列。
+
+三、给出可以验证的处理方案
+保留连接界面、升级、对讲、按键和省电。让已授权设备有快速回连机会，为旧目标不可用、认证尚未完成和异步停止设置回退。标明每项依据来自原始日志、源码参数还是实机测量。最后给出同工况的板测对照表和一秒目标的达标次数，数据不足时明确缺哪一项。
+</code></pre>
+<h3 id="basis">5. 复盘依据</h3>
+<p>本文记录 2026 年 12 月 19 日的 JBM640 双端重连问题。屏幕源码对照 <code>fe5c6c9</code> 与 <code>71c09c8</code>，摄像头源码对照 <code>5636baa</code> 与 <code>f624640</code>。版本号用于定位源码，原始串口记录没有为每次启动提供可一一绑定的 Git 版本号。</p>
+<p>表中旧数据来自当日 185548 和 204556 两轮串口记录。B1 的误拆可从第二轮 COM12 第 676～710 行和第 873～899 行回看，B4 的授权异常可从第 2909～3142 行回看。功能恢复已有实机成功反馈。后续如需给出客户验收百分比，应补上同一工况、带外部时间基准的复测数据。</p>
+</article></main>
+<script>
+(() => {
+ const id = x => document.getElementById(x);
+ const all = sel => [...document.querySelectorAll(sel)];
+ const examples = all('[data-sample]');
+ const choose = key => {
+   examples.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.sample===key)));
+   all('.sample').forEach(x=>x.hidden=x.id!=='case-'+key);
+ };
+ examples.forEach(b => b.addEventListener('click',()=>choose(b.dataset.sample)));
+ const entries=all('.function-definition');
+ const lookup=id('lookup');
+ const match=()=>{
+   const q=lookup.value.trim().toLowerCase();let n=0;
+   entries.forEach(d=>{
+     d.hidden=!!q && !(d.querySelector('summary').textContent+' '+d.querySelector('.source-ref').textContent).toLowerCase().includes(q);
+     if(!d.hidden)n++;
+   });
+   all('.shelf').forEach(h=>{let d=h.nextElementSibling,visible=false;
+      while(d && d.classList.contains('function-definition')){visible=visible||!d.hidden;d=d.nextElementSibling;}
+      h.hidden=!visible;
+   });
+   id('count').textContent=n+' / '+entries.length;
+ };
+ lookup.addEventListener('input',match);
+ id('reset').addEventListener('click',()=>{lookup.value='';match();lookup.focus()});
+ lookup.parentNode.hidden=false;match();
+ function reveal(key) {
+   const el=id(key);
+   if(!el || !el.matches('details'))return;
+   if(el.hidden){lookup.value='';match()}
+   el.open=true;
+   requestAnimationFrame(()=>el.scrollIntoView({block:'start'}));
+ }
+ const activate = () => reveal(location.hash.slice(1));
+ window.addEventListener('hashchange',activate);
+ document.addEventListener('click',ev=>{
+   const a=ev.target.closest('a[href^="#"]');
+   if(a && a.hash===location.hash)reveal(a.hash.slice(1));
+ });
+ activate();
+ const links=all('nav a').filter(a=>a.hash!=='#top');
+ let pending=false;
+ function update(){
+   pending=false;
+   let current=links[0],pos=-Infinity;
+   links.forEach(a=>{
+     const el=id(a.hash.slice(1)),y=el.getBoundingClientRect().top;
+     if(!el.hidden && y<115 && y>pos){current=a;pos=y;}
+   });
+   links.forEach(a=>{if(a===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+ }
+ window.addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(update)}},{passive:true});
+ update();
+ const copy=id('copy-codex-prompt'),status=id('copy-codex-prompt-status'),target=id('codex-prompt-text').querySelector('code');
+ copy.hidden=false;
+ copy.addEventListener('click',async()=>{
+   try{if(navigator.clipboard){await navigator.clipboard.writeText(target.textContent.trim());status.textContent='提示词已复制。';return}}catch{}
+   const range=document.createRange(),sel=window.getSelection();
+   range.selectNodeContents(target);sel.removeAllRanges();sel.addRange(range);
+   status.textContent='提示词已选中，请按 Ctrl+C 或 ⌘C。';
+ });
+})();
+</script>
+</body></html>

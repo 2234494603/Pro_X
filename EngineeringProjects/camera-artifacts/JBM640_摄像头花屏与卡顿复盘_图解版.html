@@ -1,0 +1,385 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JBM640 摄像头花屏与卡顿复盘 · 图解版</title><style>
+:root { color-scheme: light; --paper:#f3f5f9; --surface:#fff; --ink:#14213a; --muted:#475773; --line:#dce3ed; --purple:#5133ac; --violet:#6945ce; --lilac:#efeaff; --teal:#086654; --mint:#e0f6ef; --navy:#101832; --amber:#815600; }
+* { box-sizing:border-box; }
+html { scroll-padding-top:1.6rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.78 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif; }
+a { color:var(--purple); text-underline-offset:.25em; overflow-wrap:anywhere; }
+a:focus-visible { outline:2px solid var(--violet); outline-offset:3px; }
+code,pre { font-family:Consolas,"SFMono-Regular",monospace; }
+code { font-size:.91em; background:#eef0f7; border-radius:.3em; padding:.08em .28em; overflow-wrap:anywhere; }
+pre { padding:1rem; background:#eff2f9; overflow:auto; border-radius:.5rem; font-size:.87rem; line-height:1.55; }
+pre code { background:none; padding:0; }
+.frame { width:min(100% - 3rem,1120px); margin-inline:auto; }
+.hero { color:#f2f5ff; background:radial-gradient(ellipse at 84% 20%,#35245b 0%,transparent 52%),linear-gradient(118deg,#0b1428,#172045); padding:clamp(2.4rem,6vw,5rem) 0 2.6rem; border-bottom:3px solid #9b83fa; }
+.kicker { color:#c6bef6; letter-spacing:.12em; font-size:.76rem; }
+.hero h1 { font-size:clamp(1.85rem,4.8vw,3.75rem); line-height:1.23; margin:.5rem 0 1rem; letter-spacing:-.025em; }
+.hero p { color:#d0d9ee; max-width:70ch; }
+.hero-stats { display:flex; align-items:center; flex-wrap:wrap; gap:clamp(.6rem,3vw,2rem); margin:1.7rem 0 1.1rem; }
+.hero-stats div { display:grid; gap:.12rem; }
+.hero-stats strong { font-size:clamp(1.8rem,5vw,3.7rem); line-height:1; }
+.hero-stats div:last-child strong { color:#aef7dc; }
+.hero-stats small { font-size:.8rem; color:#d0d9ee; }
+.hero-arrow { color:#b6a5f8; font-size:2rem; }
+.layout { display:grid; grid-template-columns:minmax(0,13rem) minmax(0,1fr); gap:2.1rem; align-items:start; padding-block:2rem 4rem; }
+nav { position:sticky; top:1rem; border-left:1px solid var(--line); padding:.35rem 0 .35rem .9rem; font-size:.9rem; }
+nav strong { display:block; margin-bottom:.6rem; font-size:.8rem; color:var(--muted); }
+nav a { display:block; margin-block:.2rem; padding:.3rem .55rem; text-decoration:none; color:var(--ink); border-radius:.35rem; }
+nav a:hover { background:var(--lilac); color:var(--purple); }
+nav .small { font-size:.84rem; margin-left:.65rem; border-left:1px solid var(--line); }
+article { min-width:0; background:var(--surface); padding:clamp(1rem,3vw,2.8rem); border:1px solid var(--line); border-radius:1rem; }
+article h1 { margin:2.2rem 0 1.25rem; padding-block:.6rem; border-bottom:2px solid var(--line); font-size:clamp(1.3rem,2.6vw,1.85rem); line-height:1.45; }
+article h1:first-child { margin-top:0; padding-top:0; }
+article h2 { font-size:1.2rem; margin:2rem 0 .75rem; line-height:1.48; }
+article h3 { font-size:1.03rem; margin:1.35rem 0 .5rem; }
+article p { margin:.65rem 0; }
+blockquote { margin:1rem 0 1.5rem; padding:.65rem 1rem; border-left:4px solid var(--violet); background:#f5f1ff; border-radius:0 .4rem .4rem 0; }
+blockquote p { margin:.3rem 0; }
+article img { max-width:100%; }
+.image-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem; margin:1rem 0 1.2rem; }
+.image-compare figure { margin:0; background:#f8f9fe; border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
+.image-compare img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#11182b; }
+.image-compare figcaption { padding:.55rem .7rem; font-size:.84rem; color:var(--muted); }
+.table-wrap { overflow:auto; margin:.8rem 0 1.35rem; }
+table { width:100%; border-collapse:collapse; font-size:.9rem; line-height:1.55; }
+th,td { padding:.6rem .65rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+th { background:#f0f3f9; }
+td:first-child { min-width:7rem; }
+figure.diagram { margin:1.25rem 0 1.6rem; padding:clamp(.85rem,2.5vw,1.5rem); border:1px solid #d8ddeb; border-radius:.75rem; background:#f8f9fe; }
+figure.diagram figcaption { font-size:1.06rem; font-weight:700; margin-bottom:1rem; }
+figure.diagram figcaption span { font-size:.73rem; color:var(--purple); border-bottom:1px solid #b7a9ea; letter-spacing:.055em; margin-right:.55rem; }
+.diagram .note { font-size:.85rem; color:var(--muted); margin:.85rem 0 0; }
+.flow { display:grid; gap:.65rem; }
+.flow.six { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.flow div { position:relative; padding:.6rem .55rem; border-top:3px solid var(--violet); background:var(--lilac); border-radius:.35rem; line-height:1.4; min-width:0; }
+.flow div+div::before { content:'→'; color:var(--purple); position:absolute; left:-.7rem; top:42%; font-weight:700; }
+.flow b { display:block; font-size:.9rem; }
+.flow small { display:block; color:var(--muted); font-size:.76rem; margin-top:.3rem; }
+.compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem; }
+.panel { border:1px solid var(--line); border-radius:.55rem; padding:.9rem; background:#fff; min-width:0; }
+.panel h4 { margin:0 0 .5rem; }
+.panel p { font-size:.86rem; margin:.55rem 0 0; }
+.sensor-canvas { height:135px; border:3px solid #9d8bd7; background:repeating-linear-gradient(45deg,#d9d1f2 0 8px,#e9e5f8 8px 16px); display:grid; place-items:center; border-radius:.35rem; }
+.crop-window { width:69%; height:67%; border:3px solid #0a8872; background:#d6f3ea; display:grid; place-items:center; text-align:center; font-size:.86rem; font-weight:700; color:#075c4f; }
+.scale-canvas { height:135px; display:grid; grid-template-rows:1fr auto 1fr; justify-items:center; align-items:center; }
+.scale-canvas div { width:100%; height:42px; display:grid; place-items:center; background:#d9d1f2; border:2px solid #9d8bd7; border-radius:.35rem; font-size:.85rem; }
+.scale-canvas span { color:var(--purple); font-size:.8rem; }
+.scale-canvas div.scaled { width:50%; background:#d6f3ea; border-color:#0a8872; color:#075c4f; font-weight:700; }
+.queue { display:grid; gap:.65rem; }
+.lane { display:flex; align-items:center; gap:.42rem; flex-wrap:wrap; }
+.lane strong { width:3.8rem; color:var(--purple); }
+.lane div { padding:.4rem .55rem; background:var(--lilac); border:1px solid #d7cef0; border-radius:.35rem; font-size:.85rem; }
+.lane:last-child div { background:var(--mint); border-color:#bde7d8; }
+.lane em { color:var(--purple); font-style:normal; font-weight:700; }
+.source-index { margin-top:2.4rem; padding-top:1rem; border-top:2px solid var(--line); }
+.source-index h2 { margin-top:.2rem; }
+.source-index details { border:1px solid var(--line); border-radius:.45rem; padding:.45rem .7rem; margin:.55rem 0; }
+.source-index summary { cursor:pointer; font-weight:650; }
+.source-index pre { margin:.5rem 0 .1rem; }
+.small-text { color:var(--muted); font-size:.86rem; }
+@media (max-width:850px) { .layout { grid-template-columns:1fr; gap:.85rem; padding-top:.85rem; } nav { position:static; border:0; padding:.3rem 0; } nav a { display:inline-block; } nav strong { display:inline; } nav .small { display:inline; margin:0; border:0; } .flow.six { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:575px) { .frame { width:calc(100% - 1.2rem); } .hero { padding-inline:.45rem; } .image-compare,.compare { grid-template-columns:1fr; } .flow.six { grid-template-columns:1fr; } .flow div+div::before { content:'↓'; left:.5rem; top:-1.1rem; } }
+@media print { body { background:white; font-size:10pt; } .frame { width:100%; } .hero { background:white; color:var(--ink); padding:.2rem 0 .7rem; border-bottom:1px solid var(--line); } .hero p,.kicker,.hero-stats small,.hero-stats div:last-child strong { color:var(--ink); } .hero h1 { font-size:22pt; } .hero-stats strong { font-size:20pt; } .layout { display:block; padding:0; } nav { display:none; } article { padding:0; border:0; } figure.diagram,.image-compare,.source-index details,pre { break-inside:avoid; print-color-adjust:exact; -webkit-print-color-adjust:exact; } thead { display:table-header-group; } tr { break-inside:avoid; } h1,h2,h3 { break-after:avoid; } .source-index { display:none; } }
+</style></head><body>
+    <header class="hero" id="top"><div class="frame"><div class="kicker">JBM640 / SC233AP × H.264 × BBM · 图解复盘</div><h1>摄像头花屏与卡顿复盘</h1><div class="hero-stats"><div><strong>异常画面</strong><small>用户提供的修复前截图</small></div><span class="hero-arrow">→</span><div><strong>恢复可辨</strong><small>用户确认的修复后截图</small></div></div><p>当前路径：1080p Sensor 采集，VPP1 缩为 960×540，单路 H.264 发送，屏幕端三槽解码。历史 Sensor 中心裁剪已撤销。</p></div></header>
+    <main class="frame layout"><nav aria-label="复盘目录"><strong>目录与图解</strong><a href="#overview">一、总体结论</a><a href="#fig-compare" class="small">修复前后画面</a><a href="#fig-pipeline" class="small">当前视频链路</a><a href="#breakdown">二、分项复盘</a><a href="#sensor-window" class="small">Sensor 裁剪</a><a href="#ae" class="small">AE 时序</a><a href="#encode" class="small">H.264 编码</a><a href="#camera-send" class="small">摄像头发送</a><a href="#screen" class="small">屏端接收解码</a><a href="#timeline" class="small">提交时间线</a><a href="#evidence" class="small">证据边界</a><a href="#summary">三、复测方法</a><a href="#function-index">函数源码索引</a><a href="#top">回到顶部 ↑</a></nav><article><h1 id="overview">一、总体结论：让采集、编码、传输和解码处理同一条可承受的视频流</h1>
+<blockquote>
+<p><strong>工作笔记 · JBM640 摄像头画面异常与卡顿复盘 · 会议讨论版</strong></p>
+<p>先看修复前后画面，再核对 Sensor、VPP、H.264、BBM 发送和屏幕解码各段代码。本文以摄像头端 <code>aa32f3a</code>、屏幕端 <code>98e6482</code> 的当前源码为状态基线；历史提交用来解释方案怎样演进，不把中途试验写成现行配置。</p>
+</blockquote>
+<h2 id="1">1. 最终能确认什么</h2>
+<p>现场提供的修复前画面有明显蓝紫偏色、红蓝杂点、密集竖向条纹和大片暗区。用户明确确认另一张画面为修复后：人物、背景可辨，前述大面积异常不再可见。两张图没有统一拍摄条件和同步的串口统计，因此只能作<strong>定性前后对照</strong>，不能据此计算 FPS、端到端延迟或锁定唯一根因。</p>
+<div class="image-compare" id="fig-compare"><figure><img src="assets/修复前.png" alt="修复前画面"><figcaption>修复前：彩噪、竖纹与大片暗区</figcaption></figure><figure><img src="assets/修复后.png" alt="修复后画面"><figcaption>修复后：人物与背景恢复可辨</figcaption></figure></div>
+<p>当前可从源码确定的视频链路是：<strong>SC233AP 1920×1080 RAW10 → ISP → VPP1 缩为 960×540 → 单路 H.264 → BabyProtocol/UDP → 屏幕端组帧与三槽解码 → LCD。</strong> 屏幕端主动请求 960×540，摄像头端按 <code>FSTYPE_H264_VPP_DATA1</code> 发送。</p>
+<figure class="diagram" id="fig-pipeline"><figcaption><span>图 1</span> 当前实际运行的视频链路</figcaption>
+    <div class="flow six"><div><b>1 · SC233AP</b><small>1920×1080 RAW10</small></div><div><b>2 · ISP / VPP1</b><small>全视角缩为 960×540</small></div><div><b>3 · H.264</b><small>单路硬件编码</small></div><div><b>4 · BBM / Wi-Fi</b><small>分包、发送、反馈</small></div><div><b>5 · 屏幕端</b><small>组帧、三槽解码</small></div><div><b>6 · LCD</b><small>最终显示</small></div></div>
+    <p class="note">图示是软件数据流。当前 Sensor 保留 1080p 输出，缩小画面的环节是 VPP1。</p></figure>
+<h2 id="2-sensor">2. 为什么不能只说“Sensor 裁剪解决了花屏”</h2>
+<p><code>33ff083</code> 曾在 SC233AP 输出窗口做 <strong>1280×720 中心裁剪</strong>，但 <code>6fc7900</code> 随后撤销该裁剪并恢复 1920×1080 采集。后续 <code>fd58533</code> 把屏幕目标流改为 960×540，<code>49a2d4d</code> 又将其改为 <strong>VPP1 直接提供的单路 H.264</strong>。摄像头还加入弱信号码率限制、发送队列上限和过期帧丢弃；屏幕端也同步增强分包校验与解码缓冲管理。</p>
+<p>所以，预裁剪是重要的工程试验，却不是当前运行方案。修复后画面证明整套版本在该场景下有效，<strong>无法证明其中任意单项改动是唯一原因</strong>。</p>
+<h2 id="3">3. 先分清三种“尺寸”和两种“时序”</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>在本项目中的具体含义</th>
+<th>容易误解的地方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sensor 有效阵列</td>
+<td>手册标出 1920×1080 有效像素，外围另有 4 行 / 列 Active Border</td>
+<td>手册图中的边界不是要裁成屏幕尺寸的窗口</td>
+</tr>
+<tr>
+<td>Sensor 输出窗口</td>
+<td><code>33ff083</code> 曾设置 1280×720 中心区域；当前已撤销</td>
+<td>中心裁剪减少视角，不能当成保持全视角的缩放</td>
+</tr>
+<tr>
+<td>VPP1 输出尺寸</td>
+<td>当前将 1920×1080 缩为 960×540</td>
+<td>编码输入像素变少，不代表 H.264 码率自动等比例下降</td>
+</tr>
+<tr>
+<td>Sensor 帧 / 行时间</td>
+<td>VTS、HTS 与像素时钟共同决定输出和曝光计算依据</td>
+<td><code>row_time_us</code> 是 AE 的软件参数，不能随意与实际时序脱节</td>
+</tr>
+<tr>
+<td>显示与网络时延</td>
+<td>编码、排队、重传、组帧、解码和 LCD 刷新共同决定</td>
+<td>只调整某一处帧率宏，不能保证画面实时</td>
+</tr>
+</tbody>
+</table></div>
+<h1 id="breakdown">二、分项复盘：异常怎样被拆开，代码怎样逐层调整</h1>
+<h2 id="sensor-window">1. 传感器预裁剪：一次真实试验，后来回到 1080p</h2>
+<h3 id="1-sensor">(1) 为什么想到在 Sensor 侧减小输出</h3>
+<p>如果下游只需要较小画面，却把高分辨率图像继续送入编码、内存和网络队列，系统需要处理的像素与潜在帧数据都会增加。以本项目尺寸计算：1920×1080 为 <strong>2,073,600 像素</strong>；1280×720 为 <strong>921,600 像素</strong>，约是前者的 44.4%；960×540 为 <strong>518,400 像素</strong>，正好是前者的 25%。这只是输入像素数的比较，<strong>不能推导出码率或延迟按同一比例下降</strong>。</p>
+<h3 id="2">(2) 裁剪寄存器当时具体怎样设置</h3>
+<p><code>33ff083</code> 在 <code>sensor_sc233ap_mipi.c</code> 的初始化表中加入 0x3200–0x3213 配置：从 <code>(320,180)</code> 附近取中心区域，裁剪边界记为 <code>(320,180)–(1607,907)</code>，输出窗口设为 1280×720；同时把 ISP 和 Sensor 声明的尺寸改为 1280×720。手册的输出窗口表列出 0x3208/09、0x320A/0B 为输出宽高，0x3210–13 为列、行起点。</p>
+<figure class="diagram" id="fig-crop"><figcaption><span>图 2</span> 中心裁剪与全视角缩放是两种不同操作</figcaption>
+    <div class="compare"><div class="panel"><h4>历史试验：Sensor 中心裁剪</h4><div class="sensor-canvas"><div class="crop-window">1280×720<br>保留中心</div></div><p>原始 1920×1080 的边缘视野不再进入后级。<code>33ff083</code> 加入，<code>6fc7900</code> 撤销。</p></div><div class="panel"><h4>现行方案：VPP1 缩放</h4><div class="scale-canvas"><div>完整 1920×1080 视野</div><span>↓ 缩为 1/2</span><div class="scaled">960×540 编码输入</div></div><p>保留原有视野并减少编码输入像素，当前为单路 H.264。</p></div></div></figure>
+<p>裁剪只保留中心区域；若业务需要保留原有视野，应使用缩放或重新设计镜头视场。<code>6fc7900</code> 删除上述裁剪寄存器并恢复 1920×1080。当前<a href="../../JBM640_Monitor_BBM_Cam/sdk/lib/bus/iic/sensor/sensor_sc233ap_mipi.c">驱动源码</a>中的 <code>.pixel_w/.pixel_h</code> 和 <code>.pixelw/.pixelh</code> 均为 1920×1080。</p>
+<h2 id="ae">2. AE 时序修正：把曝光计算与真实帧周期对齐</h2>
+<p>AE 是自动曝光。它根据行时间和帧长把目标曝光换算成行数，再写入曝光与增益寄存器。SC233AP 手册说明：Normal 模式曝光以<strong>半行为单位</strong>；曝光与增益在第 N 帧写入后，于 <strong>N+2 帧</strong>生效。</p>
+<p>本工程初始化表中的 HTS 为 <code>0x08CA = 2250</code>，VTS 为 <code>0x05DC = 1500</code>。按照 25 fps：</p>
+<pre><code class="language-text">一帧时间 = 1 / 25 = 40 ms
+一行时间 = 40 ms / 1500 ≈ 26.67 μs
+</code></pre>
+<p><code>0d6f75e</code> 在 SC233AP 适配中声明了 VTS 寄存器 <code>0x320E/0x320F</code>。<code>671d494</code> 进一步将 AE 的 <code>.row_time_us</code> 从 <strong>67 μs</strong> 改为 <strong>26.67 μs</strong>，并设置 <code>max_frame_length=1500</code>、<code>min_frame_vb=5</code>、<code>max_exposure_line=1495</code> 等配套参数。按旧的 67 μs 乘以 1500 行会得到约 100.5 ms，与 25 fps 的 40 ms 不一致；这说明软件曝光模型与当前帧配置不匹配。</p>
+<p>这里说的“时序修正”是<strong>AE 参数与传感器帧时序对齐</strong>。它不是屏幕刷新时序，也不能只凭源码断言原始竖纹就是 MIPI 物理时序错误。当前<a href="../../JBM640_Monitor_BBM_Cam/sdk/lib/bus/iic/sensor/sensor_sc233ap_mipi.c">AE 参数位置</a>可用于复查。</p>
+<h2 id="encode">3. 编码输入：从双路 / GEN420 演进为 VPP1 单路</h2>
+<p>H.264 编码负责把连续图像压缩为可传输码流。它不负责 Sensor 裁剪；输入尺寸由前面的采集、ISP 与 VPP 决定。历史方案先有 VPP0 1080p 主路与 GEN420 子路，随后子路从 1280×720 改到 960×540。<code>49a2d4d</code> 把当前摄像头配置收敛为 VPP1 的 960×540 单路编码：</p>
+<pre><code class="language-c">#define H264_EN                 1
+#define SUB_STREAM_EN          0
+#define BBM_720P_FROM_VPP1     1
+#define SUB_STREAM_WIDTH       960
+#define VPP_BUF1_EN            1
+#define PSRAM_FRAME_SAVE       0
+</code></pre>
+<p><code>BBM_720P_FROM_VPP1</code> 这个宏名保留了早期“720p 来源切换”的历史含义，但当前分辨率实际为 <strong>960×540</strong>，不能只凭宏名判断尺寸。<a href="../../JBM640_Monitor_BBM_Cam/project/app/app_bbm_cam.c"><code>fpv_app_init()</code></a> 当前把 <code>VPP_DATA1</code> 作为唯一 H.264 输入；<a href="../../JBM640_Monitor_BBM_Cam/sdk/app/video_app/video_app_h264_msi.c"><code>h264_msi_init_with_mode()</code></a> 取得 VPP1 宽高并调用 <a href="../../JBM640_Monitor_BBM_Cam/sdk/lib/video/h264/h264_drv.c"><code>h264_enc()</code></a>。</p>
+<h3 id="_1">编码链路的关键函数</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>函数</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project/app/app_bbm_cam.c</code></td>
+<td><code>fpv_app_init()</code></td>
+<td>选择 VPP1，创建自动 H.264 MSI</td>
+</tr>
+<tr>
+<td><code>sdk/app/video_app/auto_h264_msi.c</code></td>
+<td><code>auto_h264_msi_init()</code>、<code>auto_h264_work()</code></td>
+<td>有视频消费者时启动底层编码链路；转发编码帧</td>
+</tr>
+<tr>
+<td><code>sdk/app/video_app/video_app_h264_msi.c</code></td>
+<td><code>h264_msi_init_with_mode()</code>、<code>h264_msi_work()</code>、<code>h264_output_msi()</code></td>
+<td>获取输入尺寸、启动编码、从硬件队列取帧并整理 SPS/PPS 与 I/P 帧</td>
+</tr>
+<tr>
+<td><code>sdk/lib/video/h264/h264_drv.c</code></td>
+<td><code>h264_enc()</code>、<code>h264_main_sensor_cfg()</code>、<code>h264_start_enc_frm()</code>、<code>h264_frame_done_isr()</code></td>
+<td>配置硬件、分配缓冲、启动编码与处理完成中断</td>
+</tr>
+<tr>
+<td><code>sdk/app/babyprotocol/babyprotocol_client_h264.c</code></td>
+<td><code>udp_handle_client_data_thread()</code>、<code>recfg_babymonitor_msg()</code></td>
+<td>发送已编码帧，并根据反馈调整码率；不执行压缩本身</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="camera-send">4. 摄像头发送：大帧之外，还要避免“旧画面排队”</h2>
+<p>编码完成不等于画面能及时到屏幕。若无线链路重传较多，帧可能在发送队列里变旧。<code>f6db4c1</code> 按 RSSI 分档限制视频码率并加入迟滞；<code>aa32f3a</code> 又把实时 MSI 待发送队列限制为 <strong>2 帧</strong>，加上发送中的帧约为 A/B/C 三个位置。发送线程丢弃超过 <strong>150 ms</strong> 或队列中已被更新帧追上的旧帧，并在需要时请求 I 帧、标记原 GOP 不再可用。</p>
+<figure class="diagram" id="fig-queues"><figcaption><span>图 3</span> 用有限缓冲和丢旧帧控制积压</figcaption>
+    <div class="queue"><div class="lane"><strong>摄像头</strong><div>编码帧</div><em>→</em><div>待发 ≤ 2</div><em>→</em><div>发送中 1</div><em>→</em><div>Wi-Fi</div></div><div class="lane"><strong>屏幕</strong><div>组帧</div><em>→</em><div>三槽缓冲</div><em>→</em><div>解码中</div><em>→</em><div>显示</div></div></div><p class="note">摄像头丢弃过期 / 非最新待发帧；屏幕只回收尚未解码的 READY 帧。丢 P 帧后等待 I 帧恢复。</p></figure>
+<p>关键位置在 <a href="../../JBM640_Monitor_BBM_Cam/sdk/app/babyprotocol/babyprotocol_client_h264.c"><code>babyprotocol_client_h264.c</code></a>：<code>net_video_msi_action()</code> 决定是否接纳新帧，<code>udp_handle_client_data_thread()</code> 处理旧帧、分包与发送，<code>recfg_babymonitor_msg()</code> 处理反馈码率。源码的 5 秒周期日志已有 <code>[BBM LATENCY]</code>、<code>[BBM MEM]</code> 等字段，但本次未取得同场景日志数值，不能填写平均延迟或峰值内存。</p>
+<h2 id="screen">5. 屏幕接收与解码：生产者和消费者要匹配</h2>
+<p><code>daf60ef</code> 将屏幕请求目标改为 <strong>960×540</strong>，视频分包上限扩展至 <strong>255 包</strong>，按最大帧长分配缓冲，并补充空指针、越界、丢包检查。255 是协议包数上限，不是实际每帧包数。</p>
+<p><code>98e6482</code> 将待解码表从 32 槽收敛到 <strong>3 槽</strong>：解码线程占用中的槽不能由接收线程复用；队列满时，接收线程只释放尚未解码的 READY 帧。若丢失 P 帧，则等待下一 I 帧恢复；断连时清理待解码帧。代码还增加了 PSRAM 分配失败保护和解码等待时间统计。这些措施针对<strong>延迟积累、缓冲所有权和错误恢复</strong>，不能替代正确的码流与分辨率匹配。</p>
+<p>关键代码在屏幕仓库 <a href="../../JBM640_Monitor_Screen_Cold/sdk/app/babyprotocol/babyprotocol_server_h264.c"><code>babyprotocol_server_h264.c</code></a>：<code>DEC_TABLE_NUM=3</code>，<code>udp_handle_server_decode_to_lcd_thread()</code> 消费解码帧，组帧代码维护分包与队列状态。</p>
+<h2 id="timeline">6. 把提交按“试验、撤回、现行”排列</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>日期</th>
+<th>端</th>
+<th>Commit</th>
+<th>可验证的变化</th>
+<th>阶段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12-04</td>
+<td>摄像头</td>
+<td><code>0d6f75e</code></td>
+<td>SC233AP 适配，声明 VTS 寄存器</td>
+<td>早期适配</td>
+</tr>
+<tr>
+<td>12-12</td>
+<td>摄像头</td>
+<td><code>671d494</code></td>
+<td>SC233AP 自有 ISP / AE，行时间修正；VPP 双路与 PSRAM 扩容</td>
+<td>基础修正</td>
+</tr>
+<tr>
+<td>12-16</td>
+<td>摄像头</td>
+<td><code>33ff083</code></td>
+<td>1280×720 Sensor 中心裁剪</td>
+<td>中途试验</td>
+</tr>
+<tr>
+<td>12-16</td>
+<td>摄像头</td>
+<td><code>6fc7900</code></td>
+<td>恢复 Sensor 1080p，增加来源开关</td>
+<td>撤回裁剪</td>
+</tr>
+<tr>
+<td>12-16</td>
+<td>摄像头</td>
+<td><code>fd58533</code></td>
+<td>VPP1 半尺寸 960×540，GEN420 子路</td>
+<td>过渡方案</td>
+</tr>
+<tr>
+<td>12-16</td>
+<td>摄像头</td>
+<td><code>49a2d4d</code></td>
+<td>VPP1 960×540 单路 H.264</td>
+<td>当前来源</td>
+</tr>
+<tr>
+<td>12-17</td>
+<td>摄像头</td>
+<td><code>f6db4c1</code>、<code>aa32f3a</code></td>
+<td>弱信号限码率、发送队列上限与旧帧丢弃</td>
+<td>当前发送保护</td>
+</tr>
+<tr>
+<td>12-17</td>
+<td>屏幕</td>
+<td><code>daf60ef</code></td>
+<td>接收目标 960×540，扩大分包与边界检查</td>
+<td>当前接收</td>
+</tr>
+<tr>
+<td>12-17</td>
+<td>屏幕</td>
+<td><code>a60067e</code>、<code>98e6482</code></td>
+<td>连接诊断、三槽解码与丢帧 / 内存统计</td>
+<td>当前解码保护</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evidence">7. 证据分别能够证明什么</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>证据</th>
+<th>能支持的结论</th>
+<th>不能推出的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用户提供的修复前 / 后截图</td>
+<td>该现场的视觉异常已明显改善</td>
+<td>稳态 FPS、链路时延、唯一根因</td>
+</tr>
+<tr>
+<td>摄像头 / 屏幕两仓库 Git diff</td>
+<td>具体代码和配置如何演进、当前源码启用了什么</td>
+<td>每项改动的独立板测收益</td>
+</tr>
+<tr>
+<td>SC233AP 数据手册 V1.1，第 24、28、29 页</td>
+<td>曝光更新节奏、像素阵列、输出窗口与帧长定义</td>
+<td>本板 MIPI / ISP 在所有条件下都无时序问题</td>
+</tr>
+<tr>
+<td>当前源码中的周期统计代码</td>
+<td>可以采集哪些帧、队列与内存指标</td>
+<td>没有日志样本时的实际数值</td>
+</tr>
+</tbody>
+</table></div>
+<h1 id="summary">三、总结：这类视频问题如何复测和复用</h1>
+<h2 id="1_1">1. 用同场景数据把瓶颈定位到一段链路</h2>
+<p>会议后若需要隔离单项贡献，保持同一场景、光照、距离、无线环境与固件版本，至少记录以下同步数据，而不是只比较两张图片：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>建议记录</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sensor / ISP</td>
+<td>输出宽高、FPS、VTS / HTS、曝光行数、增益</td>
+<td>区分采集时序与图像处理异常</td>
+</tr>
+<tr>
+<td>编码</td>
+<td>输入宽高、编码 FPS、目标 / 实际 kbps、I/P 帧大小与 QP</td>
+<td>判断高复杂度画面是否造成大帧或编码积压</td>
+</tr>
+<tr>
+<td>摄像头发送</td>
+<td>RSSI、每帧包数、重传、<code>stale_drop</code>、队列长度</td>
+<td>判断无线链路和旧帧排队</td>
+</tr>
+<tr>
+<td>屏幕接收</td>
+<td>丢包、组帧失败、三槽占用、PSRAM 剩余</td>
+<td>判断组帧与缓存压力</td>
+</tr>
+<tr>
+<td>解码 / 显示</td>
+<td><code>decode_wait_ms</code>、解码耗时、真实显示帧间隔</td>
+<td>区分“收到帧”与“及时显示”</td>
+</tr>
+</tbody>
+</table></div>
+<p>有条件时分别做 <strong>Sensor 原生输出 / VPP 缩放 / 编码本地回读 / 网络传输 / 屏端解码</strong> 的分段对照。改变一个变量后，记录版本哈希与实际画面。若要评估预裁剪，还需同时记录视角是否满足业务要求。</p>
+<h2 id="2_1">2. 这次最值得保留的工程认识</h2>
+<ol>
+<li><strong>彩色 Sensor 不只是像素阵列。</strong> 输出窗口、HTS / VTS、行时间、曝光和增益生效时刻要一起核对；这与屏幕需要配置显示时序的经验相通，但二者作用方向不同。</li>
+<li><strong>裁剪、缩放、编码是三个独立决策。</strong> 裁剪改变视角，缩放改变输出像素，H.264 决定如何压缩。分辨率下降不等于码率按比例下降。</li>
+<li><strong>低延迟依赖整条链路。</strong> 编码器继续产生帧时，网络与解码队列必须有明确上限、缓冲所有权和丢帧后的 I 帧恢复策略。</li>
+<li><strong>把实测结果与解释分开。</strong> 当前可说“画面修复后正常可辨”；不能说“已证明某一寄存器、AE 参数或队列策略是唯一根因”。</li>
+</ol>
+<h2 id="3_1">3. 下次复盘同类问题的可复制提问</h2>
+<pre><code class="language-text">请按采集 → ISP/VPP → H.264 → 网络 → 屏端组帧 → 解码/显示六段，
+核对当前实际启用的配置、关键函数与对应 commit。
+先列出可复现的现场现象和已有日志，再区分已证实事实、合理推测和缺失证据。
+如果历史上有被撤销的试验，必须注明，不得把中途配置当成现行方案。
+给出同场景复测所需指标与最小 A/B 实验，不要把像素数变化直接换算成码率或 FPS 收益。
+</code></pre>
+<h2 id="4">4. 文档说明</h2>
+<p>本文依据本机摄像头仓库、屏幕仓库、SC233AP 数据手册 V1.1 和用户提供的前后截图编写。屏幕端 PowerShell 导出的 <code>1.txt</code> 有中文编码乱码，提交内容以仓库原始 Git 日志核对。本文完成的是源码、手册与截图复盘；<strong>没有重新编译、烧录或进行同条件实机测速</strong>。图解版可作为会议展示入口，Markdown 保留可编辑正文与 Mermaid 流程图。</p><section class="source-index" id="function-index"><h2>关键函数与配置索引</h2><p class="small-text">以下是定位用的当前代码片段。历史行为请以对应 commit 的 diff 为准。</p><details><summary><a href="../../JBM640_Monitor_BBM_Cam/sdk/lib/bus/iic/sensor/sensor_sc233ap_mipi.c">SC233AP 当前采集和 AE</a> · VTS=0x05DC；row_time_us=26.67；pixel_w/h=1920×1080</summary><pre><code>0x32, 0x0e, 0x05,
+0x32, 0x0f, 0xdc,
+...
+.row_time_us = 26.67,
+...
+.pixel_h = 1080,
+.pixel_w = 1920,</code></pre></details><details><summary><a href="../../JBM640_Monitor_BBM_Cam/project/project_config.h">摄像头当前流配置</a> · 单路 VPP1，目标宽 960</summary><pre><code>#define SUB_STREAM_EN 0
+#define BBM_720P_FROM_VPP1 1
+#define SUB_STREAM_WIDTH 960
+#define PSRAM_FRAME_SAVE 0</code></pre></details><details><summary><a href="../../JBM640_Monitor_BBM_Cam/project/app/app_bbm_cam.c">H.264 输入选择</a> · fpv_app_init() 选择 VPP_DATA1</summary><pre><code>auto_h264_msi_init(AUTO_H264, VPP_DATA1, 0, 0, ~0, 0, 0);</code></pre></details><details><summary><a href="../../JBM640_Monitor_BBM_Cam/sdk/app/video_app/video_app_h264_msi.c">编码启动与整理</a> · h264_msi_init_with_mode() / h264_output_msi()</summary><pre><code>get_vpp1_w_h(&amp;drv1_w, &amp;drv1_h);
+ret = h264_enc(drv1_from, drv1_w, drv1_h, drv2_from, drv2_w, drv2_h);</code></pre></details><details><summary><a href="../../JBM640_Monitor_BBM_Cam/sdk/app/babyprotocol/babyprotocol_client_h264.c">摄像头队列上限</a> · 最多 2 个待发送槽，旧帧阈值 150 ms</summary><pre><code>#define BBM_TX_READY_SLOTS 2U
+#define BBM_TX_MAX_FRAME_AGE_MS 150U</code></pre></details><details><summary><a href="../../JBM640_Monitor_Screen_Cold/sdk/app/babyprotocol/babyprotocol_server_h264.c">屏幕三槽解码</a> · DEC_TABLE_NUM=3；接收 / 解码缓冲所有权</summary><pre><code>#define DEC_TABLE_NUM 3
+decode_msg decmsg[DEC_TABLE_NUM];</code></pre></details></section></article></main></body></html>

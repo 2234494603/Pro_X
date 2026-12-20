@@ -19,6 +19,7 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
         </div>
         <div class="top-actions">
           <button class="btn soft" id="homeBtn" type="button">入口首页</button>
+          <a class="btn soft" href="./LearningPortal.html?route=mcu-rendering">工程实践 · 博客</a>
           <button class="btn soft" id="copyIndexBtn" type="button">复制目录</button>
           <button class="btn soft" id="downloadBtn" type="button">导出当前模块</button>
         </div>
@@ -29,8 +30,8 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
       <section class="hero">
         <div class="hero-card">
           <span class="eyebrow">青春活力 · 纸浆米白 · 模块化知识库</span>
-          <h1>把 LVGL 学习资料装进一个清爽入口</h1>
-          <p class="lead">入口页只负责导航：查 Designer、学 FreeRTOS、搜索关键词。布局、视觉效果、功能函数与知识模块数据已经分离，后续可以按目录单独维护。</p>
+          <h1>从 LVGL 学习到真实工程实践</h1>
+          <p class="lead">查 Designer、学 FreeRTOS，也可以阅读 MCU 渲染、设备重连、摄像头花屏和内存优化的工程复盘。输入关键词，即可检索全部知识模块。</p>
         </div>
       </section>
 
@@ -49,6 +50,9 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
         <button class="chip" type="button" data-query="FreeRTOS">FreeRTOS</button>
         <button class="chip" type="button" data-query="STM32F103">STM32F103</button>
         <button class="chip" type="button" data-query="SD卡">SD卡</button>
+        <button class="chip" type="button" data-query="重连">重连</button>
+        <button class="chip" type="button" data-query="花屏">花屏</button>
+        <button class="chip" type="button" data-query="PSRAM">PSRAM</button>
       </div>
 
       <section class="home">

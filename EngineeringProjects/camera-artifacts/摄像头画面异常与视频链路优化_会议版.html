@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>摄像头画面异常与视频链路优化｜会议版</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #202a39; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; line-height: 1.58; }
+  .page { width: 210mm; height: 297mm; padding: 15mm 16mm 14mm; position: relative; page-break-after: always; overflow: hidden; background: white; }
+  .page:last-child { page-break-after: auto; }
+  .eyebrow { color: #1261d6; font-size: 11px; letter-spacing: 1.2px; font-weight: 700; }
+  h1 { font-size: 30px; line-height: 1.24; margin: 11px 0 7px; letter-spacing: .2px; }
+  h2 { color: #1261d6; font-size: 21px; margin: 0 0 13px; }
+  h3 { font-size: 15px; margin: 0 0 6px; color: #183655; }
+  .sub { color: #637086; font-size: 13px; margin-bottom: 18px; }
+  .callout { background: #fff3e8; border: 1px solid #ffce9c; border-left: 4px solid #ff9c44; border-radius: 7px; padding: 13px 15px; }
+  .callout strong { color: #814100; }
+  .callout.blue { background: #edf5ff; border-color: #bdd9fb; border-left-color: #2b7fea; }
+  .callout.blue strong { color: #125cba; }
+  .tag { display: inline-block; border-radius: 99px; padding: 3px 8px; font-size: 10px; font-weight: 700; letter-spacing: .2px; }
+  .tag.blue { background: #e4f0ff; color: #125cba; }
+  .tag.orange { background: #fff0df; color: #a35403; }
+  .tag.gray { background: #edf0f4; color: #566475; }
+  .figure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 18px 0 12px; }
+  figure { margin: 0; border: 1px solid #dbe2ea; border-radius: 8px; overflow: hidden; background: #f5f7fa; }
+  figure img { display: block; width: 100%; height: 215px; object-fit: contain; background: #101829; }
+  figcaption { padding: 9px 11px 10px; font-size: 11px; color: #526176; min-height: 65px; }
+  figcaption b { display: block; color: #203d5e; font-size: 12px; margin-bottom: 2px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 16px 0; }
+  .metric { background: #f3f7fc; border: 1px solid #dde7f3; border-radius: 7px; padding: 12px; min-height: 94px; }
+  .metric .val { display: block; color: #1261d6; font-size: 19px; font-weight: 800; margin-bottom: 2px; }
+  .metric .label { font-size: 11px; color: #5b6d81; }
+  .section-note { color: #59697c; font-size: 11px; }
+  .footer { position: absolute; bottom: 10mm; left: 16mm; right: 16mm; border-top: 1px solid #dce3ec; padding-top: 6px; display: flex; justify-content: space-between; color: #7b8797; font-size: 10px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 13px 0 6px; }
+  .step { position: relative; min-height: 97px; border: 1px solid #cbdff7; border-radius: 8px; padding: 11px 9px; background: #f2f8ff; }
+  .step:not(:last-child)::after { content: '→'; position: absolute; right: -11px; top: 32px; z-index: 2; color: #166bd2; font-size: 18px; font-weight: 800; }
+  .step b { display: block; font-size: 13px; color: #155fae; }
+  .step small { color: #617186; font-size: 11px; line-height: 1.3; display: block; margin-top: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 14px; }
+  .panel { border: 1px solid #dce4ee; border-radius: 8px; padding: 15px; background: #fff; }
+  .panel.alt { background: #f7f9fc; }
+  .panel p { margin: 5px 0 0; }
+  .path { background: #edf4fd; color: #154979; border-radius: 5px; padding: 8px 10px; font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12px; margin: 7px 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 9px 0; }
+  th { background: #eaf3ff; color: #1e5ca0; text-align: left; font-weight: 700; }
+  th, td { border: 1px solid #d7e1ec; padding: 8px 9px; vertical-align: top; }
+  td { font-size: 12px; }
+  .compact th, .compact td { padding: 7px 8px; font-size: 11px; line-height: 1.48; }
+  .compact td:first-child { color: #174d8c; font-weight: 700; }
+  .num { color: #1261d6; font-weight: 800; }
+  ul { margin: 7px 0 7px 17px; padding: 0; }
+  li { margin-bottom: 4px; }
+  .mini { font-size: 10px; color: #637086; }
+  .source { font-size: 10px; color: #667386; line-height: 1.5; }
+  .pillrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <div class="eyebrow">技术复盘 · 会议讨论版 · 2026-12-18</div>
+  <h1>摄像头画面异常与视频链路优化</h1>
+  <div class="sub">SC233AP 采集 → VPP1 缩放 → H.264 编码 → BBM 传输 → 屏幕解码</div>
+  <div class="callout"><strong>本次汇报的结论：</strong>用户提供的修复前后截图显示，原先的彩色噪点、竖向条纹和大片暗区在修复后消失，人物与背景恢复可辨。Git 记录显示摄像头和屏幕两端都经过多轮调整；现有证据不能把改善归因于单一改动。</div>
+  <div class="figure-grid">
+    <figure><img src="assets/修复前.png" alt="修复前画面"><figcaption><b>修复前 · 现场截图</b>画面倒置；蓝紫偏色、红蓝杂点、竖向条纹和大片暗区明显。</figcaption></figure>
+    <figure><img src="assets/修复后.png" alt="修复后画面"><figcaption><b>修复后 · 用户确认</b>人物方向、轮廓和室内背景正常；上述大面积异常不再可见。</figcaption></figure>
+  </div>
+  <div class="metric-grid">
+    <div class="metric"><span class="val">1920×1080</span><span class="label">当前 SC233AP 采集与 ISP 输入</span></div>
+    <div class="metric"><span class="val">960×540</span><span class="label">当前 VPP1 输出及屏幕目标视频流</span></div>
+    <div class="metric"><span class="val">3 槽</span><span class="label">当前屏幕端压缩帧接收 / 解码缓冲</span></div>
+  </div>
+  <div class="callout blue"><strong>会议要区分：</strong>历史上尝试过 1280×720 传感器中心裁剪，随后又恢复 1080p。当前正常链路采用 VPP1 缩放后的 960×540 单路 H.264，不能把“历史预裁剪”写成现行配置。</div>
+  <p class="section-note">图像是用户提供的现场对照；拍摄条件、码率与链路统计并未保持一致，适合说明现象，不构成单项根因实验。</p>
+  <div class="footer"><span>JBM640 视频链路异常复盘</span><span>01 / 04</span></div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">01 / 工作链路与关键概念</div>
+  <h2>图像从 Sensor 到屏幕，经过五个阶段</h2>
+  <div class="flow">
+    <div class="step"><b>SC233AP</b><small>采集窗口、曝光与 RAW10 时序</small></div>
+    <div class="step"><b>ISP / VPP1</b><small>颜色处理；1080p 图像缩为 960×540</small></div>
+    <div class="step"><b>H.264</b><small>硬件编码，形成 I / P 帧码流</small></div>
+    <div class="step"><b>BBM / Wi-Fi</b><small>视频分包、发送、接收与反馈</small></div>
+    <div class="step"><b>屏幕端</b><small>组帧、三缓冲、解码与显示</small></div>
+  </div>
+  <div class="two">
+    <div class="panel alt">
+      <h3>传感器预裁剪：曾尝试，现已撤销</h3>
+      <div class="path">1920×1080 → 中心窗口 1280×720</div>
+      <p><b>33ff083</b> 曾写入 SC233AP 输出窗口寄存器 0x3200–0x3213，并同步把 ISP / Sensor 尺寸声明改为 1280×720。中心裁剪减少输出像素，也会缩小视角；它不是保留完整视角的缩放。</p>
+      <p><b>6fc7900</b> 删除这组裁剪设置并恢复 1920×1080。当前缩小到 960×540 是由 VPP1 完成。</p>
+    </div>
+    <div class="panel alt">
+      <h3>H.264：压缩与码率管理</h3>
+      <div class="path">VPP1 960×540 → 编码器 → 压缩帧</div>
+      <p>H.264 减少每帧及相邻帧之间的冗余。输入分辨率会影响处理量和潜在帧大小，但实际输出大小还受码率、场景复杂度及 I / P 帧比例影响。</p>
+      <p>摄像头端还加入弱信号码率限制、过期帧丢弃与 I 帧恢复；屏幕端扩充分包校验并限制待解码帧队列。</p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:16px"><strong>AE 时序修正 ≠ 裁剪：</strong>SC233AP 初始化 VTS=1500 行；25 fps 对应每帧 40 ms、每行约 26.67 μs。<b>671d494</b> 将 AE 软件参数的行时间从 67 μs 改为 26.67 μs，并调整曝光上限。此前参数与该帧周期不一致；这说明曝光计算需要匹配传感器时序，但不能单独证明其造成了原始条纹。</div>
+  <table style="margin-top:14px"><tr><th style="width:29%">手册证据</th><th>与本项目的关系</th></tr><tr><td>输出窗口寄存器</td><td>0x3208/09 为窗口宽，0x320A/0B 为窗口高；0x3210–13 设定起点。</td></tr><tr><td>帧长与曝光</td><td>0x320E/0F 为 VTS；曝光以半行为单位，写入后的曝光 / 增益在 N+2 帧生效。</td></tr></table>
+  <p class="source">依据：SC233AP_数据手册_V1.1，第 24、29 页；摄像头仓库提交 671d494、33ff083、6fc7900。图示为逻辑链路，不表示各硬件模块的精确硬件时序。</p>
+  <div class="footer"><span>JBM640 视频链路异常复盘</span><span>02 / 04</span></div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">02 / 版本演进</div>
+  <h2>提交记录显示：方案经过多次切换</h2>
+  <table class="compact">
+    <tr><th style="width:24%">日期 / Commit</th><th style="width:15%">端</th><th>可在代码中确认的变化</th></tr>
+    <tr><td>12-04 · 0d6f75e</td><td>摄像头</td><td>适配 SC233AP，声明 VTS 寄存器 0x320E/0F；当时仍复用部分 SC2331 ISP 参数。</td></tr>
+    <tr><td>12-12 · 671d494</td><td>摄像头</td><td>改用 SC233AP 自有 ISP / AE 参数；行时间 67→26.67 μs；VPP 双路方案、AV PSRAM 堆扩大。</td></tr>
+    <tr><td>12-16 · 33ff083</td><td>摄像头</td><td>SC233AP 试行 1280×720 中心裁剪，同时调整启动配对与工程路径。</td></tr>
+    <tr><td>12-16 · 6fc7900</td><td>摄像头</td><td>撤销裁剪、恢复 1080p；增加 PC RTSP 与 VPP1 来源开关，修正 MSI 引用释放顺序。</td></tr>
+    <tr><td>12-16 · fd58533</td><td>摄像头</td><td>屏幕目标流改为 960×540，使用 VPP1 半尺寸图像进入 GEN420 编码路径。</td></tr>
+    <tr><td>12-16 · 49a2d4d</td><td>摄像头</td><td>再改为 VPP1 960×540 单路 H.264；关闭第二路和 PSRAM 整帧保存。</td></tr>
+    <tr><td>12-17 · daf60ef</td><td>屏幕</td><td>接收目标适配 960×540；扩充分包数量、帧长度分配和越界 / 丢包检查。</td></tr>
+    <tr><td>12-17 · a60067e</td><td>屏幕</td><td>增加 Wi-Fi、TCP、帧超时等连接状态诊断，减少协议调试刷屏。</td></tr>
+    <tr><td>12-17 · 98e6482</td><td>屏幕</td><td>压缩帧解码队列改为三槽；满队列丢弃待解码帧，丢 P 帧后等待 I 帧，增加内存与延迟统计。</td></tr>
+  </table>
+  <div class="callout blue" style="margin-top:15px"><strong>时间线的读法：</strong>提交说明“何时改了什么”，并不等于每项改动都经过独立 A/B 验证。修复后截图对应整体版本效果；单项贡献仍需额外实验隔离。</div>
+  <div class="pillrow"><span class="tag blue">当前：1080p 采集</span><span class="tag blue">当前：VPP1 960×540</span><span class="tag blue">当前：单路 H.264</span><span class="tag blue">当前：屏端三缓冲</span><span class="tag orange">历史试验：Sensor 720p 裁剪</span></div>
+  <p class="source" style="margin-top:22px">依据：JBM640_Monitor_BBM_Cam 与 JBM640_Monitor_Screen_Cold 两仓库的上述 Git commit；屏幕端导出的 1.txt 有中文编码乱码，中文描述已以仓库原始 Git 记录核对。</p>
+  <div class="footer"><span>JBM640 视频链路异常复盘</span><span>03 / 04</span></div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">03 / 代码定位与会议结论</div>
+  <h2>排查时按环节找文件、按指标找证据</h2>
+  <table class="compact">
+    <tr><th style="width:19%">环节</th><th style="width:44%">关键文件 / 函数</th><th>检查重点</th></tr>
+    <tr><td>采集与 AE</td><td>sensor_sc233ap_mipi.c<br>sc233ap_ae_adjust、sc233ap_ae_init、sc233apInitTable</td><td>输出窗口、HTS / VTS、曝光行数与增益；确认采集尺寸。</td></tr>
+    <tr><td>编码来源</td><td>project_config.h；app_bbm_cam.c<br>fpv_app_init</td><td>当前是否选 VPP_DATA1、单路 960×540。</td></tr>
+    <tr><td>H.264 编码</td><td>auto_h264_msi.c；video_app_h264_msi.c；h264_drv.c<br>h264_msi_init_with_mode、h264_enc、h264_frame_done_isr</td><td>输入宽高、编码帧率、码率、I / P 帧和缓冲占用。</td></tr>
+    <tr><td>摄像头发送</td><td>babyprotocol_client_h264.c<br>udp_handle_client_data_thread、recfg_babymonitor_msg</td><td>分包、重传、旧帧丢弃、弱信号限码率。</td></tr>
+    <tr><td>屏幕接收 / 解码</td><td>babyprotocol_server_h264.c；h264_drv.c<br>udp_handle_server_decode_to_lcd_thread</td><td>组帧完整性、三槽占用、解码等待、丢 P 后 I 帧恢复。</td></tr>
+  </table>
+  <div class="two" style="margin-top:14px">
+    <div class="panel alt"><h3>已确认</h3><ul><li>修复后截图中原有的大面积竖纹与彩噪不再可见。</li><li>摄像头与屏幕代码已配套为 960×540 视频流。</li><li>传感器裁剪提交已被撤销；当前由 VPP1 缩放。</li></ul></div>
+    <div class="panel alt"><h3>仍需区分</h3><ul><li>哪项改动对原始花屏贡献最大。</li><li>大帧、弱信号、缓冲积压各自对卡顿的影响。</li><li>不同场景下帧率、码率、延迟和 PSRAM 余量。</li></ul></div>
+  </div>
+  <div class="callout" style="margin-top:14px"><strong>会议建议的验收口径：</strong>在相同场景与光照下，记录摄像头编码 fps / kbps、平均和峰值帧大小、发送旧帧丢弃数；同时记录屏幕组帧丢包、解码等待、三槽占用与 PSRAM 剩余。再以连续视频而非单帧截图判断卡顿和稳定性。</div>
+  <p class="source" style="margin-top:13px">文档依据：用户提供的修复前 / 后截图；SC233AP_数据手册_V1.1；摄像头仓库及屏幕仓库 Git 历史与当前源码。本文进行了源码与文档核对，没有重新编译、烧录或进行同条件实机测试。</p>
+  <div class="footer"><span>JBM640 视频链路异常复盘</span><span>04 / 04</span></div>
+</section>
+
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 (() => {
   const content = window.LVGL_ENTRANCE_CONTENT;
-  if (!content || !Array.isArray(content.routes) || content.routes.length !== 2) {
+  if (!content || !Array.isArray(content.routes) || !content.routes.length) {
     throw new Error('入口航线配置加载失败');
   }
 
@@ -32,7 +32,7 @@
       <span class="route-card-glow" aria-hidden="true"></span>
       <header class="route-card-header">
         <p>${route.kicker}</p>
-        <span>${route.order} / 02</span>
+        <span>${route.order} / ${String(content.routes.length).padStart(2, '0')}</span>
       </header>
       <div class="route-card-body">
         <div class="route-heading-row">
@@ -44,7 +44,7 @@
         <p class="route-insight"><span aria-hidden="true">✦</span>${route.insight}</p>
       </div>
       <footer class="route-card-footer">
-        <span>MISSION ${route.order}</span>
+        ${route.resourcesHref ? `<a class="route-resources" href="${route.resourcesHref}">文档与附件 ↗</a>` : `<span>MISSION ${route.order}</span>`}
         <button class="route-enter" type="button" data-href="${route.href}"><span>${route.cta}</span><i aria-hidden="true">↗</i></button>
       </footer>
     </div>`;
@@ -52,9 +52,11 @@
   content.routes.forEach((route, index) => {
     const tab = document.createElement('button');
     tab.type = 'button';
-    tab.role = 'tab';
+    tab.setAttribute('role', 'tab');
     tab.id = `routeTab${index}`;
-    tab.innerHTML = `<span>${route.order}</span>${route.title}`;
+    tab.setAttribute('aria-controls', `routePanel${index}`);
+    tab.setAttribute('aria-label', route.title);
+    tab.innerHTML = `<span>${route.order}</span>${route.tabTitle || route.title}`;
     tab.addEventListener('click', () => selectRoute(index, 'tab'));
     tabs.appendChild(tab);
     tabButtons.push(tab);
@@ -62,7 +64,8 @@
     const card = document.createElement('article');
     card.className = 'route-card';
     card.id = `routePanel${index}`;
-    card.role = 'tabpanel';
+    card.setAttribute('role', 'tabpanel');
+    card.dataset.kind = route.kind || 'learning';
     card.setAttribute('aria-labelledby', tab.id);
     card.style.setProperty('--route-accent', route.accent);
     card.innerHTML = cardMarkup(route);
@@ -89,16 +92,20 @@
   });
 
   function selectRoute(nextIndex, source = 'control') {
-    if (nextIndex < 0) nextIndex = content.routes.length - 1;
-    if (nextIndex >= content.routes.length) nextIndex = 0;
+    nextIndex = (nextIndex + content.routes.length) % content.routes.length;
     if (nextIndex === activeIndex && source !== 'initial') return;
     activeIndex = nextIndex;
     cards.forEach((card, index) => {
       const active = index === activeIndex;
-      card.dataset.state = active ? 'active' : 'inactive';
-      card.dataset.side = index < activeIndex ? 'before' : 'after';
+      let offset = index - activeIndex;
+      if (offset > content.routes.length / 2) offset -= content.routes.length;
+      if (offset < -content.routes.length / 2) offset += content.routes.length;
+      card.dataset.state = active ? 'active' : Math.abs(offset) === 1 ? 'inactive' : 'hidden';
+      card.dataset.side = offset < 0 ? 'before' : 'after';
       card.setAttribute('aria-hidden', active ? 'false' : 'true');
       card.querySelector('.route-enter').tabIndex = active ? 0 : -1;
+      const resources = card.querySelector('.route-resources');
+      if (resources) resources.tabIndex = active ? 0 : -1;
     });
     tabButtons.forEach((tab, index) => {
       const active = index === activeIndex;
@@ -107,8 +114,15 @@
       tab.tabIndex = active ? 0 : -1;
     });
     byId('routeProgress').style.transform = `scaleX(${(activeIndex + 1) / content.routes.length})`;
+    const selectedTab = tabButtons[activeIndex];
+    const left = selectedTab.offsetLeft - tabs.offsetLeft;
+    if (left < tabs.scrollLeft) tabs.scrollTo({ left, behavior: motion.matches ? 'instant' : 'smooth' });
+    else if (left + selectedTab.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
+      tabs.scrollTo({ left: left + selectedTab.offsetWidth - tabs.clientWidth, behavior: motion.matches ? 'instant' : 'smooth' });
+    }
     viewport.dataset.active = content.routes[activeIndex].id;
     status.textContent = source === 'initial' ? '' : `已切换至 ${content.routes[activeIndex].title}`;
+    if (source === 'keyboard') selectedTab.focus({ preventScroll: true });
   }
 
   const rotate = direction => selectRoute(activeIndex + direction, 'control');
@@ -117,8 +131,9 @@
   byId('entranceTitle').addEventListener('click', () => { location.href = './Pro_X.html'; });
 
   viewport.addEventListener('wheel', event => {
-    if (wheelLock || Math.abs(event.deltaX) + Math.abs(event.deltaY) < 18) return;
+    if (Math.abs(event.deltaX) + Math.abs(event.deltaY) < 18) return;
     event.preventDefault();
+    if (wheelLock) return;
     wheelLock = true;
     rotate((Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) > 0 ? 1 : -1);
     setTimeout(() => { wheelLock = false; }, 520);
@@ -159,9 +174,11 @@
 
   document.addEventListener('keydown', event => {
     if (document.body.dataset.journey !== 'home' || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target.closest('button') && !event.target.closest('.route-tabs')) return;
-    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { event.preventDefault(); rotate(1); }
-    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { event.preventDefault(); rotate(-1); }
+    if (event.target.closest('button, a, input, textarea, select, [contenteditable="true"]') && !event.target.closest('.route-tabs')) return;
+    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { event.preventDefault(); selectRoute(activeIndex + 1, 'keyboard'); }
+    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { event.preventDefault(); selectRoute(activeIndex - 1, 'keyboard'); }
+    if (event.target.closest('.route-tabs') && event.key === 'Home') { event.preventDefault(); selectRoute(0, 'keyboard'); }
+    if (event.target.closest('.route-tabs') && event.key === 'End') { event.preventDefault(); selectRoute(content.routes.length - 1, 'keyboard'); }
   });
 
   const requestedRoute = new URLSearchParams(location.search).get('route');

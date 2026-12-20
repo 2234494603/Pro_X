@@ -1,0 +1,290 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JBM640 设备反复重连 · 交互教程</title><style>
+:root{color-scheme:light;--paper:#f3f5f9;--surface:#fff;--ink:#16223a;--muted:#52617a;--line:#dce3ed;--purple:#5634ae;--violet:#704acb;--lilac:#efeaff;--teal:#086654;--mint:#e1f6ee;--navy:#101832;--amber:#8a5c00;--red:#a72e42}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:1.5rem}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.78 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+a{color:var(--purple);text-underline-offset:.22em;overflow-wrap:anywhere}a:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid #ab91eb;outline-offset:3px}
+.frame{width:min(100% - 2.4rem,1180px);margin-inline:auto}.hero{background:radial-gradient(ellipse at 88% 12%,#4c2d7d,transparent 50%),linear-gradient(115deg,#0b1428,#1d2347);color:#f6f7ff;border-bottom:4px solid #9b84f4;padding:clamp(2.5rem,6vw,5rem) 0 2.5rem}.kicker{font-size:.78rem;letter-spacing:.13em;color:#c8bcf9;font-weight:700}.hero h1{font-size:clamp(2rem,5vw,3.9rem);line-height:1.2;margin:.65rem 0 1rem;letter-spacing:-.025em}.hero p{max-width:76ch;color:#d5ddf0}.hero-metrics{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.5rem 0 0}.hero-metrics div{border:1px solid #69729b;padding:.65rem 1rem;border-radius:.55rem;background:#ffffff0d;min-width:9rem}.hero-metrics b{font-size:1.4rem;display:block;line-height:1.25}.hero-metrics small{color:#cdd6e9}
+.layout{display:grid;grid-template-columns:13.5rem minmax(0,1fr);gap:2rem;align-items:start;padding-block:2rem 4rem}.toc{position:sticky;top:1rem;border-left:1px solid var(--line);padding:.2rem 0 .2rem .85rem;font-size:.9rem}.toc strong{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.55rem}.toc a{display:block;color:var(--ink);text-decoration:none;border-radius:.4rem;padding:.33rem .5rem;margin:.15rem 0}.toc a:hover,.toc a.active{background:var(--lilac);color:var(--purple)}.toc .minor{margin-left:.55rem;font-size:.85rem}
+main{min-width:0}.card,article{background:var(--surface);border:1px solid var(--line);border-radius:.9rem;padding:clamp(1rem,3vw,2.4rem);margin-bottom:1.2rem}.card h2{font-size:1.35rem;margin:.15rem 0 .5rem}.eyebrow{font-size:.76rem;letter-spacing:.08em;color:var(--purple);font-weight:750;text-transform:uppercase}.card p{margin:.55rem 0;color:var(--muted)}
+.scenario-buttons{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.scenario-buttons button,.run{border:1px solid #c9b9ec;border-radius:.45rem;background:#f5f0ff;color:#39277a;font:inherit;font-size:.88rem;font-weight:650;cursor:pointer;padding:.45rem .75rem}.scenario-buttons button:hover,.run:hover{background:#e9defc}.scenario-buttons button[aria-pressed=true]{background:var(--purple);color:white;border-color:var(--purple)}.sim-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:1rem 0}.sim-node{border:1px solid var(--line);border-top:4px solid #b8c2d5;background:#f7f9fc;border-radius:.45rem;padding:.7rem;min-height:5.8rem}.sim-node b{display:block;font-size:.84rem}.sim-node strong{display:block;font-size:.99rem;margin-top:.25rem}.sim-node.good{border-top-color:#14836c;background:#ebf9f3}.sim-node.bad{border-top-color:#cb4c65;background:#fff1f2}.sim-node.wait{border-top-color:#d79a31;background:#fff7e8}.event-list{margin:.8rem 0 0;padding:0;list-style:none;counter-reset:event}.event-list li{counter-increment:event;border-left:2px solid #d7c8f3;padding:.28rem 0 .55rem 1rem;margin-left:.5rem;position:relative}.event-list li:before{content:counter(event);position:absolute;left:-.72rem;top:.3rem;background:var(--purple);color:#fff;width:1.25rem;height:1.25rem;display:grid;place-items:center;border-radius:100%;font:.68rem/1 sans-serif}.sim-note{border-left:4px solid #c1943f;background:#fff8e9;padding:.65rem .85rem;color:#594b32!important;border-radius:0 .35rem .35rem 0}
+textarea{display:block;width:100%;min-height:8.5rem;border:1px solid #bbc5d4;border-radius:.5rem;padding:.7rem;font:13px/1.55 Consolas,monospace;resize:vertical;background:#fbfcff;color:var(--ink)}.tools-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.7rem 0}.tools-row .run{background:var(--purple);color:#fff}.tools-row small{color:var(--muted)}.diagnosis{border:1px solid var(--line);border-radius:.5rem;background:#f8f9fd;padding:.8rem 1rem;margin-top:.7rem}.diagnosis h3{font-size:1rem;margin:0 0 .35rem}.diagnosis ul{margin:.3rem 0 .4rem;padding-left:1.2rem}
+article h1{font-size:clamp(1.35rem,2.5vw,1.9rem);line-height:1.4;margin:2.1rem 0 1rem;padding-bottom:.6rem;border-bottom:2px solid var(--line)}article h1:first-child{margin-top:0}article h2{font-size:1.25rem;margin:2rem 0 .7rem}article h3{font-size:1.05rem;margin:1.3rem 0 .45rem}article p{margin:.65rem 0}article blockquote{margin:1rem 0 1.5rem;padding:.65rem 1rem;border-left:4px solid var(--violet);background:#f5f1ff;border-radius:0 .4rem .4rem 0}article blockquote p{margin:.3rem 0}article table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.55;display:block;overflow-x:auto;white-space:normal}article th,article td{padding:.6rem .65rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;min-width:8rem}article th{background:#f0f3f9}article li{margin:.35rem 0}code,pre{font-family:Consolas,"SFMono-Regular",monospace}code{font-size:.89em;background:#eef0f7;border-radius:.28em;padding:.08em .28em;overflow-wrap:anywhere}pre{background:#eff2f9;overflow:auto;padding:1rem;border-radius:.5rem;font-size:.87rem;line-height:1.55}pre code{background:none;padding:0}
+.diagram{margin:1.35rem 0 1.6rem;padding:clamp(.9rem,2vw,1.4rem);border:1px solid #d7ddec;border-radius:.7rem;background:#f9fafe}.diagram figcaption{font-size:1.04rem;font-weight:750;margin-bottom:.9rem}.diagram figcaption span{font-size:.7rem;color:var(--purple);border-bottom:1px solid #b7a9ea;margin-right:.5rem}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}.flow>div{position:relative;min-width:0;background:var(--lilac);border-top:3px solid var(--violet);border-radius:.35rem;padding:.65rem .55rem;line-height:1.4}.flow>div+div:before{content:'→';position:absolute;left:-.62rem;top:35%;color:var(--purple);font-weight:900}.flow b,.flow small{display:block}.flow b{font-size:.88rem}.flow small{font-size:.75rem;color:var(--muted);margin-top:.25rem}.timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}.timeline>div{border-left:3px solid var(--teal);padding:.35rem .65rem;background:var(--mint);border-radius:.25rem}.timeline em,.timeline b,.timeline small{display:block}.timeline em{font-style:normal;color:var(--teal);font-weight:800}.timeline b{font-size:.86rem}.timeline small{font-size:.74rem;color:var(--muted)}.note{font-size:.84rem;color:var(--muted);margin:.8rem 0 0}
+.source-details details{border:1px solid var(--line);border-radius:.5rem;padding:.5rem .7rem;margin:.55rem 0}.source-details summary{cursor:pointer;font-weight:650}.source-details pre{margin:.55rem 0 0}.footer{font-size:.83rem;color:var(--muted);padding:0 0 2rem}
+@media(max-width:850px){.layout{grid-template-columns:1fr;gap:.8rem}.toc{position:static;border:0;padding:0}.toc a{display:inline-block}.toc strong{display:inline}.sim-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.flow,.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}.flow>div+div:before{display:none}}
+@media(max-width:560px){.frame{width:calc(100% - 1.1rem)}.hero{padding-inline:.25rem}.sim-grid,.flow,.timeline{grid-template-columns:1fr}article th,article td{min-width:9rem}}
+@media print{body{background:#fff;font-size:10pt}.hero{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:.25rem 0 1rem}.hero p,.hero-metrics small,.kicker{color:var(--ink)}.hero-metrics div{border-color:var(--line)}.layout{display:block;padding:0}.toc,.interactive,.footer{display:none}.card,article{border:0;padding:0;margin:0}.diagram,table,pre,blockquote{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}h1,h2,h3{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
+</style></head><body>
+<header class="hero" id="top"><div class="frame"><div class="kicker">JBM640 / BBM × Wi-Fi × TCP × 视频帧 · 源码图解</div><h1>设备反复重连<br>从触发源到自动重配</h1><p>按真实工程逐层拆解：先找首个异常事件，再区分配对、无线关联、协议会话和视频活性。配有可点击的重连情景和本地日志判读。</p><div class="hero-metrics"><div><b>4 层</b><small>连接状态</small></div><div><b>500 ms</b><small>条件恢复定时</small></div><div><b>15 s</b><small>一次性重试</small></div><div><b>2 s</b><small>视频活性阈值</small></div></div></div></header>
+<div class="frame layout"><nav class="toc" aria-label="教程目录"><strong>目录与图解</strong>
+    <a href="#overview">一、总体结论</a><a href="#states">二、四层连接状态</a>
+    <a href="#interactive" class="minor">互动：状态路径</a><a href="#trigger">三、触发链分析</a>
+    <a href="#versions">四、版本演进</a><a href="#diagnose">五、现场日志定位</a>
+    <a href="#log-guide" class="minor">互动：日志判读</a><a href="#sources">六、源码入口</a>
+    <a href="#source-details" class="minor">关键代码速查</a><a href="#top">回到顶部 ↑</a></nav><main>
+<section class="card interactive" id="interactive">
+  <div class="eyebrow">互动图解 · 源码规则示意</div>
+  <h2>选择事件，看四层连接怎样变化</h2>
+  <p>这是依据当前源码绘制的情景路径，不是设备实时监控。点击不同事件，对照下方的触发顺序和恢复动作。</p>
+  <div class="scenario-buttons" role="group" aria-label="选择重连情景">
+    <button type="button" data-case="normal" aria-pressed="true">正常出图</button>
+    <button type="button" data-case="key" aria-pressed="false">旧版误清配对</button>
+    <button type="button" data-case="wifi" aria-pressed="false">Wi-Fi 掉线</button>
+    <button type="button" data-case="weak" aria-pressed="false">弱 RSSI</button>
+    <button type="button" data-case="tcp" aria-pressed="false">TCP / 视频中断</button>
+  </div>
+  <div class="sim-grid" id="sim-grid" aria-live="polite"></div>
+  <h3 id="sim-title"></h3><ol class="event-list" id="sim-events"></ol><p class="sim-note" id="sim-note"></p>
+</section>
+<section class="card interactive" id="log-guide">
+  <div class="eyebrow">互动判读 · 本地浏览器内处理</div>
+  <h2>粘贴日志，先找触发层</h2>
+  <p>可粘贴摄像头或屏幕的摘录。页面只按关键词提示可能的调查顺序，不会联网或保存日志；最终以两端原始时间戳核对。</p>
+  <label for="log-input"><strong>串口日志片段</strong></label>
+  <textarea id="log-input" placeholder="例如：[BBM LINK] disconnected if=0 reason=...&#10;[BBM PAIR] AT+BBMCLR begin ..."></textarea>
+  <div class="tools-row"><button type="button" class="run" id="analyze">分析摘录</button><button type="button" class="run" id="sample">填入示例</button><small>关键词判读，不推断真实物理根因</small></div>
+  <div class="diagnosis" id="diagnosis" aria-live="polite"><h3>等待日志</h3><p>建议同时记录两端串口、固件版本和首次异常发生时间。</p></div>
+</section>
+<article><h1>JBM640 设备反复重连：从触发源到自动重配</h1>
+<blockquote>
+<p>源码教程与复盘笔记 · 2026-12-19<br />
+对照版本：摄像头 <code>c86749e</code>，屏幕 <code>2cd0bcc</code>。本篇依据两个仓库的当前源码和 Git 变更撰写；没有取得这次现场的双端同步串口日志、射频记录或烧录后长稳测试结果。</p>
+</blockquote>
+<h2 id="overview">一、先给结论：反复重连不等于同一种断线</h2>
+<p>JBM640 的“连接”至少有四层：<strong>配对记录 → Wi-Fi 关联 → TCP 协议会话 → 持续收到视频帧</strong>。界面显示连接中、Wi-Fi 打印 <code>connected</code>、屏幕上曾经有画面，这三件事都不能单独证明摄像头此刻仍在持续出图。屏幕端 <code>bbm_lcd_camera_connected()</code> 要求已授权 Wi-Fi 对端、有效 TCP 会话以及 <strong>2 秒内收到完整视频帧</strong>，才返回视频链路正常。</p>
+<p>最新代码针对反复重连做了两类调整：</p>
+<ol>
+<li><strong>移除摄像头上不存在的模拟配对按键入口。</strong> 前一版的 <code>bbm_cam_key()</code> 收到 <code>AD_DOWN</code> 就执行 <code>AT+BBMCLR</code>。最新提交 <code>c86749e</code> 移除了回调注册和该函数；提交中的源码注释说明未使用的 ADC 输入悬空时可能反复触发清配对。这是从代码能够核实的高风险触发路径。没有现场按键事件日志，不能据此断定每一次断线都由它引起。</li>
+<li><strong>让掉线后的恢复流程有条件、有延迟。</strong> 摄像头和屏幕均用 500 ms 定时工作处理掉线/弱信号，并设置 15 s 的配对重试。屏幕端不仅监听 Wi-Fi 事件，还在 TCP 会话关闭时安排重试。具体是否清空保存的对端、是否重新配对，由当前连接状态、配对状态和一次性标志决定。</li>
+</ol>
+<figure class="diagram" aria-label="四层连接关系"><figcaption><span>图 1</span> 从配对到持续出图的四层状态</figcaption>
+    <div class="flow"><div><b>1 · 配对记录</b><small>记住允许连接的对端</small></div><div><b>2 · Wi-Fi</b><small>设备完成无线关联</small></div><div><b>3 · TCP</b><small>协议会话正常读写</small></div><div><b>4 · 视频帧</b><small>最近 2 秒有完整帧</small></div></div>
+    <p class="note">屏幕端只在四层都满足时报告 <code>video_ok</code>。Wi-Fi 或 TCP 曾经成功并不代表当前仍在出图。</p></figure>
+
+<h2 id="states">二、把“重连”拆成四个可观察状态</h2>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>代表性源码 / 日志</th>
+<th>能证明什么</th>
+<th>还不能证明什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>保存配对</td>
+<td><code>bbm_peer_valid</code>、<code>bssid</code>；<code>[BBM PAIR] PAIR_DONE</code></td>
+<td>已交换并保存对端身份</td>
+<td>当前无线连接在线</td>
+</tr>
+<tr>
+<td>Wi-Fi</td>
+<td><code>[BBM LINK] connected/disconnected/connect failed</code></td>
+<td>关联状态变化及 reason / code</td>
+<td>TCP 已建立、视频已出图</td>
+</tr>
+<tr>
+<td>协议会话</td>
+<td><code>[BBM TCP] screen protocol close/read closed</code></td>
+<td>屏端 socket 被关闭或读取失败</td>
+<td>先前断开的原因一定是射频</td>
+</tr>
+<tr>
+<td>视频活性</td>
+<td><code>[BBM LINK] screen state=... frame_age_ms=...</code></td>
+<td>屏幕端最近完整视频帧的状态</td>
+<td>没有双端时间戳时的端到端延迟</td>
+</tr>
+</tbody>
+</table>
+<p>屏幕端状态名的含义：<code>wifi_peer_missing</code> 是授权对端缺失；<code>tcp_session_missing</code> 是 Wi-Fi 对端存在但没有 TCP 会话；<code>frame_never_received</code> 是有会话但没有完整帧；<code>frame_timeout</code> 是最近完整帧已超过 2 秒；<code>video_ok</code> 才是最近收到完整帧。这里的 2 秒是源码中的视频活性阈值，不是承诺的重连完成时间。</p>
+<h2 id="trigger">三、这次改动解决了哪条触发链</h2>
+<h3>1. 旧摄像头模拟按键入口</h3>
+<p><code>c86749e</code> 的父提交中，<code>usr_app_init()</code> 注册了 <code>bbm_cam_key</code>。该回调在按下、长按或连发事件中检查 ADC 键值：<code>AD_UP</code> 发送 <code>AT+BBM</code>，<code>AD_DOWN</code> 发送 <code>AT+BBMCLR</code>。<code>AT+BBMCLR</code> 会清除已保存对端并可能触发断开。摄像头硬件没有这枚配对键，最新提交删除了注册与回调。</p>
+<figure class="diagram" aria-label="旧摄像头模拟按键触发链"><figcaption><span>图 2</span> 旧版摄像头的可疑清配对触发链</figcaption>
+    <div class="flow"><div><b>ADC 输入</b><small>未使用输入可能悬空</small></div><div><b>AD_DOWN</b><small>旧版 bbm_cam_key 收到事件</small></div><div><b>AT+BBMCLR</b><small>清除保存的对端</small></div><div><b>重新配对</b><small>若再次触发可形成循环</small></div></div>
+    <p class="note">代码与提交注释能证明该入口及修复动机；是否就是现场每次重连的首因，需要双端串口日志确认。</p></figure>
+
+<p><strong>判断边界：</strong> Git diff 可以证明旧入口存在、现已移除；代码注释提供了“悬空输入”的修复动机。若现场日志没有 <code>bbm_lcd_key AT+BBMCLR START</code>、<code>AT+BBMCLR begin</code> 或 ADC 事件记录，还不能把它写成已完成实机证实的唯一根因。屏幕端仍保留自己的 <code>bbm_lcd_key()</code>，诊断时要区分两端串口。</p>
+<h3>2. 摄像头端自动恢复</h3>
+<p>摄像头开机的 <code>bbm_force_repair_on_boot()</code> <strong>主动清除旧配对并重新配对</strong>，这是一条明确的启动策略，不能把开机时的清配对日志误判成运行中的异常循环。运行阶段，Wi-Fi <code>DISCONNECTED</code> / <code>CONNECT_FAIL</code> 会标记掉线，安排 500 ms 恢复工作及 15 s 重试；两次低于或等于 <strong>−85 dBm</strong> 的 RSSI 事件也会安排恢复。RSSI 达到或高于 <strong>−75 dBm</strong> 时清弱信号标记，形成迟滞。恢复工作会检查 <code>pair_open</code>、已尝试标记和当前状态，必要时清保存的对端后重配。15 s 回调在仍无 Wi-Fi 对端时重新启动配对。</p>
+<p>这里的“两次”指两次 <strong>RSSI 事件</strong>，不是固定的两秒；源码没有给出这些事件的稳定采样周期。</p>
+<h3>3. 屏幕端自动恢复</h3>
+<p>屏幕端在 USB 升级检查结束后开始配对。连接动画页面加载时调用 <code>bbm_pair_reconnect_page_enter()</code>；页面卸载时调用退出函数。Wi-Fi 掉线/连接失败或两次低于或等于 −85 dBm 的 RSSI 事件会安排 500 ms 恢复工作；TCP 关闭会安排 15 s 配对重试。15 s 工作使用 <code>bbm_lcd_camera_connected()</code> 判断，因此 <strong>Wi-Fi 仍关联但视频未恢复</strong>也可能触发重新配对。</p>
+<p>屏幕源码中的 <code>bbm_pair_retry_schedule()</code> 使用一次性 <code>pending</code> 标记，不能把代码里的 15 s 理解成持续每 15 s 必然重试。<code>bbm_pair_demo()</code> 在再次启动配对时会重新安排下一次；它和 Wi-Fi 事件、页面事件一起构成恢复流程。屏幕端 <code>PAIR_FAIL</code> 事件会重置 <code>pair_open</code>，避免失败后一直停留在“正在配对”的软件状态。</p>
+<h3>4. 双端时序图</h3>
+<figure class="diagram" aria-label="双端恢复时序"><figcaption><span>图 3</span> 掉线后双端恢复时序</figcaption>
+    <div class="timeline"><div><em>0</em><b>Wi-Fi / TCP / 视频异常</b><small>先识别首个事件来自哪一层</small></div><div><em>500 ms</em><b>条件恢复工作</b><small>掉线或弱 RSSI 时尝试清旧对端并重配</small></div><div><em>15 s</em><b>一次性重试</b><small>摄像头查 Wi-Fi；屏幕查完整视频链路</small></div><div><em>恢复</em><b>视频帧再次到达</b><small>屏幕状态成为 video_ok</small></div></div>
+    <p class="note">图中是源码定时器的标称延时；任务调度与现场恢复耗时需实测。</p></figure>
+
+<h2 id="versions">四、按时间顺序看版本，避免把旧行为写成现行方案</h2>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>端</th>
+<th>能从提交确认的变化</th>
+<th>读这次问题时的意义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>33ff083</code></td>
+<td>摄像头</td>
+<td>上电清保存配对并自动重配</td>
+<td>当前仍能看到该启动策略；开机日志需单独识别</td>
+</tr>
+<tr>
+<td><code>e6f9b83</code></td>
+<td>屏幕</td>
+<td>掉线后自动清配对与重配</td>
+<td>早期自动恢复方案，不等于当前全部逻辑</td>
+</tr>
+<tr>
+<td><code>2cd0bcc</code></td>
+<td>屏幕</td>
+<td>恢复自动重连版本，加入 Wi-Fi/RSSI/TCP 触发、15 s 重试与失败状态处理</td>
+<td>当前屏幕源码基线</td>
+</tr>
+<tr>
+<td><code>c86749e</code></td>
+<td>摄像头</td>
+<td>移除模拟按键配对入口，加入自动恢复与 15 s 重试</td>
+<td>当前摄像头源码基线</td>
+</tr>
+</tbody>
+</table>
+<p>两个 HEAD 提交均在 2026-12-18；本篇按当前仓库文件解释运行逻辑。提交名中的“恢复”描述的是版本方向，不等于已经完成现场长稳验证。</p>
+<h2 id="diagnose">五、现场怎么用日志定位</h2>
+<p>先分别保存摄像头和屏幕串口日志，记录两台设备的固件版本、上电时刻、距离、供电、电池状态、是否触碰屏幕按键。让两边日志有可对齐的时间，再抓取至少一次完整循环：正常出图 → 首个异常事件 → Wi-Fi/TCP/视频变化 → 清配对或重配 → 再次出图。</p>
+<table>
+<thead>
+<tr>
+<th>首个可见事件</th>
+<th>优先检查</th>
+<th>下一条证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AT+BBMCLR begin</code> 先于掉线</td>
+<td>哪一端触发了清配对；摄像头是否仍跑旧固件、ADC 键回调是否存在</td>
+<td>同时刻按键事件、版本哈希、两端 Wi-Fi 事件</td>
+</tr>
+<tr>
+<td><code>weak RSSI</code> 先于清配对</td>
+<td>两端 RSSI、供电和距离、信道、干扰</td>
+<td>是否连续两次 ≤ −85 dBm；恢复到 ≥ −75 dBm 后是否停止</td>
+</tr>
+<tr>
+<td><code>disconnected reason=</code> 先出现</td>
+<td>射频、对端重启、供电、Wi-Fi reason</td>
+<td>另一端的同刻日志；重启标记和电源记录</td>
+</tr>
+<tr>
+<td><code>screen read closed</code> / <code>protocol close</code> 先出现</td>
+<td>TCP/协议会话、发送端线程是否退出</td>
+<td>摄像头 TCP/视频发送日志、屏端 frame_age</td>
+</tr>
+<tr>
+<td><code>frame_timeout</code> 但 Wi-Fi 仍在线</td>
+<td>摄像头编码/发送、UDP 组帧、屏端接收</td>
+<td>连续帧间隔、丢包、队列、协议日志</td>
+</tr>
+<tr>
+<td><code>PAIR_FAIL</code> 重复</td>
+<td>配对双方时序、保存对端状态、角色切换</td>
+<td><code>PAIR_START</code>、<code>PRE_AUTH</code>、<code>PAIR_DONE</code> 与失败 code</td>
+</tr>
+</tbody>
+</table>
+<h3>最小复测</h3>
+<ol>
+<li>给摄像头和屏幕分别烧录<strong>相互匹配</strong>的当前固件，串口打印应用版本和 Git 哈希；确认摄像头代码不再注册 <code>bbm_cam_key</code>。</li>
+<li>静置强信号环境持续出图，记录 <code>PAIR_START</code>、<code>PAIR_DONE</code>、<code>connected</code>、<code>screen state=video_ok</code> 是否只按预期出现。不要把开机主动清配对算入运行中异常。</li>
+<li>关摄像头电源或隔离无线链路，观察屏幕先进入哪一层故障状态、是否触发 500 ms 恢复与后续 15 s 重试；恢复供电后检查首个完整视频帧的时间。</li>
+<li>再做弱信号测试，记录 RSSI 事件序列和实际掉线时间。若无 <code>disconnected</code> 却出现 <code>weak RSSI</code> 后主动清配对，说明当前恢复策略本身参与了重连，需再评估阈值是否适合现场。</li>
+<li>比较一次旧版/新版摄像头的同条件测试；关键对照是旧版 <code>AT+BBMCLR</code> 是否在无人工操作时出现，以及新版是否消失。</li>
+</ol>
+<p>验收应看<strong>连续视频恢复并稳定</strong>，而不是仅看 Wi-Fi <code>connected</code>。可记录 30 分钟与过夜两档运行、重连次数、首异常事件、平均恢复时长；这些数字需要现场实测，本文不预填。</p>
+<h2 id="sources">六、源码入口</h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>关键函数 / 常量</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../../JBM640_Monitor_BBM_Cam/project/main.c">摄像头 main.c</a></td>
+<td><code>bbm_force_repair_on_boot()</code>、<code>bbm_pair_demo()</code>、<code>usr_app_init()</code></td>
+<td>启动清配对、配对入口、已删除模拟按键注册</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_BBM_Cam/project/wifi_pair.c">摄像头 wifi_pair.c</a></td>
+<td><code>bbm_cam_repair_wifi_event()</code>、<code>bbm_cam_repair_work_run()</code>、<code>BBM_PAIR_RETRY_MS</code></td>
+<td>Wi-Fi/RSSI 恢复与 15 s 重试</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_BBM_Cam/project/events.c">摄像头 events.c</a></td>
+<td><code>sys_wifi_event_cb()</code></td>
+<td>打印 Wi-Fi 事件并分发恢复事件</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_Screen_Cold/project/main.c">屏幕 main.c</a></td>
+<td><code>bbm_screen_pair_wifi_event()</code>、<code>bbm_pair_retry_work_fn()</code>、<code>bbm_pair_reconnect_page_enter()</code></td>
+<td>屏端恢复状态机</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_Screen_Cold/sdk/app/babyprotocol/babyprotocol_server_h264.c">屏幕 babyprotocol_server_h264.c</a></td>
+<td><code>bbm_lcd_camera_connected()</code>、<code>BBM_VIDEO_FRAME_TIMEOUT_MS</code>、<code>tcp_handle_server()</code></td>
+<td>TCP 关闭与视频活性判断</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_Screen_Cold/project/wifi_pair.c">屏幕 wifi_pair.c</a></td>
+<td><code>IEEE80211_EVENT_PAIR_FAIL</code>、<code>sys_wifi_pair_start()</code></td>
+<td>配对事件和失败状态复位</td>
+</tr>
+<tr>
+<td><a href="../../../JBM640_Monitor_Screen_Cold/sdk/app/ui/JBM640_Monitor/custom/custom.c">屏幕 custom.c</a></td>
+<td><code>battery_connection_screen_event_cb()</code></td>
+<td>连接动画页面进入/退出回调</td>
+</tr>
+</tbody>
+</table>
+<p>本文只整理已存在的工程行为与可验证路径，没有修改固件、烧录设备或给出未经实测的“已彻底解决”结论。</p></article><section class="card source-details" id="source-details"><div class="eyebrow">源码速查</div><h2>关键条件与阈值</h2>
+    <details><summary>旧摄像头误清配对入口（已在 c86749e 删除）</summary><pre><code>add_keycallback(bbm_cam_key, NULL);
+case AD_DOWN:
+    atcmd_recv((uint8 *)"AT+BBMCLR", 0);</code></pre></details>
+    <details><summary>摄像头 Wi-Fi / RSSI 恢复阈值</summary><pre><code>#define BBM_CAM_REPAIR_DELAY_MS 500U
+#define BBM_PAIR_RETRY_MS 15000U
+#define BBM_RSSI_REPAIR_DBM (-85)
+#define BBM_RSSI_RECOVER_DBM (-75)
+#define BBM_RSSI_WEAK_EVENTS 2U</code></pre></details>
+    <details><summary>屏幕完整视频帧活性条件</summary><pre><code>#define BBM_VIDEO_FRAME_TIMEOUT_MS 2000U
+/* wifi_peer + TCP session + a recent complete frame */
+return state == 4; /* video_ok */</code></pre></details></section></main></div>
+<footer class="frame footer">依据摄像头 c86749e 与屏幕 2cd0bcc 源码整理 · 页面可离线阅读与打印 · 互动内容仅为规则示意</footer><script>
+const scenarios = {
+ normal:{title:"正常出图",states:[["配对","已保存","good"],["Wi-Fi","已关联","good"],["TCP","会话在线","good"],["视频帧","2 秒内有完整帧","good"]],events:["双方完成配对并保存允许的对端。","Wi-Fi 关联与 TCP 会话建立。","屏幕持续收到完整视频帧，状态为 video_ok。"],note:"验收时以连续视频为准；Wi-Fi connected 只覆盖第二层。"},
+ key:{title:"旧版模拟按键误清配对",states:[["配对","被清除","bad"],["Wi-Fi","可能断开","bad"],["TCP","会话被打断","bad"],["视频帧","中断","bad"]],events:["旧版摄像头把 AD_DOWN 映射到 AT+BBMCLR。","清配对会影响已保存对端，随后自动恢复逻辑启动。","若输入持续误触发，可能反复进入清除与重配。最新提交移除了摄像头回调。"],note:"这是源码可核对的风险路径。需要现场 AT+BBMCLR 与按键事件日志，才能确认它是否先于每次掉线。"},
+ wifi:{title:"Wi-Fi 掉线或连接失败",states:[["配对","可能保留 / 重建","wait"],["Wi-Fi","已掉线","bad"],["TCP","随之失效","bad"],["视频帧","中断","bad"]],events:["[BBM LINK] disconnected 或 connect failed 出现。","两端标记掉线并安排 500 ms 条件恢复工作。","15 s 一次性重试检查摄像头是否有 Wi-Fi 对端，屏幕检查视频链路是否恢复。"],note:"先比对双方 reason/code、RSSI、供电和重启日志，再判断谁先断。"},
+ weak:{title:"弱 RSSI 触发恢复",states:[["配对","可能重配","wait"],["Wi-Fi","仍可能关联","wait"],["TCP","仍可能存在","wait"],["视频帧","可能受影响","wait"]],events:["连续两次 RSSI 事件 ≤ −85 dBm，弱信号标记成立。","500 ms 恢复工作可能主动清旧对端并重配。","RSSI ≥ −75 dBm 时清弱信号标记；中间区间保留迟滞。"],note:"两次指 RSSI 事件次数，源码没有规定固定秒数。弱信号触发的主动重配应与被动掉线分开记录。"},
+ tcp:{title:"TCP 或视频中断",states:[["配对","仍可能存在","good"],["Wi-Fi","仍可能关联","good"],["TCP","关闭 / 读失败","bad"],["视频帧","超时或从未收到","bad"]],events:["屏端记录 screen protocol close / read closed，或 frame_age 超过 2 秒。","TCP 关闭安排 15 s 配对重试。","重试检查完整视频链路，Wi-Fi 仍 connected 也不会被当作恢复完成。"],note:"这一路径要查摄像头编码与发送、TCP 会话以及屏幕组帧；仅看 Wi-Fi 日志会漏掉故障。"}
+};
+function showScenario(id){const s=scenarios[id];document.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===id)));document.getElementById('sim-grid').innerHTML=s.states.map(x=>`<div class="sim-node ${x[2]}"><b>${x[0]}</b><strong>${x[1]}</strong></div>`).join('');document.getElementById('sim-title').textContent=s.title;const list=document.getElementById('sim-events');list.replaceChildren();s.events.forEach(e=>{const li=document.createElement('li');li.textContent=e;list.append(li)});document.getElementById('sim-note').textContent=s.note}
+document.querySelectorAll('[data-case]').forEach(b=>b.addEventListener('click',()=>showScenario(b.dataset.case)));showScenario('normal');
+const rules=[
+ {re:/AT\+BBMCLR|clear and pair|cleared saved pairing/i,name:'清配对 / 重配',advice:'先分辨开机主动清除与运行中清除，再核对哪一端触发；旧摄像头固件需查模拟按键回调。'},
+ {re:/weak RSSI|rssi\s*[=:]\s*-(?:8[5-9]|9\d|\d{3})/i,name:'弱信号',advice:'核对连续 RSSI 事件、−85 / −75 dBm 阈值以及是否在 Wi-Fi 真正断开前主动重配。'},
+ {re:/\[BBM LINK\].*(disconnected|connect failed)|wifi disconnected/i,name:'Wi-Fi 层',advice:'比对两端 reason/code、供电与重启时间，确定首次断开从哪一端开始。'},
+ {re:/\[BBM TCP\]|tcp_session_missing|screen read closed|protocol close/i,name:'TCP 会话',advice:'核对 socket 关闭前的双端日志，确认 Wi-Fi 是否仍关联。'},
+ {re:/frame_timeout|frame_never_received|frame_age_ms|camera link absent/i,name:'视频活性',advice:'检查完整帧间隔、摄像头编码发送与屏端接收；Wi-Fi 在线不代表视频恢复。'},
+ {re:/PAIR_FAIL|PRE_AUTH reject/i,name:'配对状态',advice:'按 PAIR_START → PRE_AUTH → PAIR_DONE / PAIR_FAIL 核对双方角色和保存对端。'}
+];
+document.getElementById('analyze').addEventListener('click',()=>{const raw=document.getElementById('log-input').value.trim();const box=document.getElementById('diagnosis');box.replaceChildren();const h=document.createElement('h3');h.textContent=raw?'命中线索':'尚无日志';box.append(h);if(!raw){const p=document.createElement('p');p.textContent='粘贴至少一段含时间戳的双端日志后再分析。';box.append(p);return}const hits=rules.filter(r=>r.re.test(raw));const p=document.createElement('p');p.textContent=hits.length?`识别到 ${hits.length} 类线索。以下是检查顺序提示，不能自动判定首因。`:'没有命中已知关键词。请保留原始时间戳，人工核对第一条异常事件。';box.append(p);if(hits.length){const ul=document.createElement('ul');hits.forEach(r=>{const li=document.createElement('li');li.textContent=`${r.name}：${r.advice}`;ul.append(li)});box.append(ul)}});
+document.getElementById('sample').addEventListener('click',()=>{document.getElementById('log-input').value='[00:12.000] [BBM LINK] screen state=video_ok wifi=1 session=1 frame_age_ms=40\n[00:18.120] [BBM LINK] weak RSSI=-87, schedule re-pair\n[00:18.650] [BBM PAIR] link weak/lost: clear and pair, rssi=-87\n[00:19.200] [BBM LINK] disconnected if=0 reason=3 last_rssi=-87';document.getElementById('analyze').click()});
+const nav=[...document.querySelectorAll('.toc a[href^="#"]')];const observed=nav.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);if('IntersectionObserver' in window){const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){nav.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id))}})},{rootMargin:'-10% 0px -75% 0px'});observed.forEach(el=>io.observe(el))}
+</script></body></html>

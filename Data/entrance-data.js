@@ -2,10 +2,10 @@
 
 window.LVGL_ENTRANCE_CONTENT = Object.freeze({
   title: 'Pro-X',
-  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—02',
-  statement: '从实时内核出发，再让界面真正活起来。',
-  attribution: '两段航程，一条完整的嵌入式 GUI 工程路线',
-  footer: 'DShanMCU-F103 · FreeRTOS · LVGL',
+  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—07',
+  statement: '从系统与界面出发，走进真实工程现场。',
+  attribution: '2 条学习航线 · 5 组工程博客，滚动切换每一段实践',
+  footer: 'FreeRTOS · LVGL · ENGINEERING NOTES',
   routes: Object.freeze([
     Object.freeze({
       id: 'freertos',
@@ -40,6 +40,86 @@ window.LVGL_ENTRANCE_CONTENT = Object.freeze({
       milestones: Object.freeze(['对象 / Style / Event', 'Flex / Grid / 输入设备', 'FATFS / 动画 / 性能']),
       insight: '终点不是“堆出页面”，而是让 UI Task 成为唯一的 LVGL 状态入口。',
       cta: '进入图形界面航道'
+    }),
+    Object.freeze({
+      id: 'mcu-rendering', order: '03', kind: 'project', tabTitle: '渲染优化',
+      kicker: 'ENGINEERING LOG · RENDERING', title: '低性能 MCU 高渲染',
+      subtitle: '让每一帧，都花在真正变化的地方',
+      summary: '从 ARD00084 仪表的 3 FPS 到 30 FPS，沿绘制、缓存与刷新链路复盘低性能 MCU 的界面优化。',
+      href: './KnowledgeBase/index.html?module=project-mcu-rendering-1',
+      accent: '#ffbd7a',
+      stats: Object.freeze([
+        Object.freeze({ value: '3→30', label: 'FPS 优化复盘' }),
+        Object.freeze({ value: 'MCU', label: '嵌入式渲染' })
+      ]),
+      milestones: Object.freeze(['仪表 / 绘制开销', '缓存 / 脏区刷新', '对照源码 / 复盘']),
+      insight: '从现场现象走到绘制链路，把帧率优化沉淀为工程经验。',
+      cta: '阅读渲染优化博客',
+      resourcesHref: './EngineeringProjects/mcu-rendering/index.html'
+    }),
+    Object.freeze({
+      id: 'device-reconnect', order: '04', kind: 'project', tabTitle: '反复重连',
+      kicker: 'ENGINEERING LOG · CONNECTION', title: '设备反复重连解析',
+      subtitle: '沿着连接时序，找到反复重来的原因',
+      summary: '通过 JBM640 交互教程，拆解设备反复重连的状态变化、连接时序与恢复过程，结合原始解析理解故障。',
+      href: './KnowledgeBase/index.html?module=project-device-reconnect-1',
+      accent: '#78cfff',
+      stats: Object.freeze([
+        Object.freeze({ value: 'JBM640', label: '设备现场' }),
+        Object.freeze({ value: '交互', label: '时序教程' })
+      ]),
+      milestones: Object.freeze(['连接 / 状态变化', '时序 / 故障解析', '交互教程 / 复盘']),
+      insight: '让每次重连都有可追踪的前因后果。',
+      cta: '进入重连交互教程',
+      resourcesHref: './EngineeringProjects/device-reconnect/index.html'
+    }),
+    Object.freeze({
+      id: 'camera-artifacts', order: '05', kind: 'project', tabTitle: '花屏与卡顿',
+      kicker: 'ENGINEERING LOG · VIDEO PIPELINE', title: '摄像头花屏与卡顿',
+      subtitle: '从异常画面，回到视频链路',
+      summary: '围绕花屏、偏色、画面方向和卡顿复盘视频链路，结合修复前后截图阅读图解版与会议版。',
+      href: './KnowledgeBase/index.html?module=project-camera-artifacts-1',
+      accent: '#ffa4cb',
+      stats: Object.freeze([
+        Object.freeze({ value: '2', label: '图解 / 会议版' }),
+        Object.freeze({ value: 'PDF', label: '配套文档' })
+      ]),
+      milestones: Object.freeze(['花屏 / 偏色现象', '摄像头 / 视频链路', '修复前后 / 对照']),
+      insight: '把画面现象与链路改动放在一起，形成可以复查的证据。',
+      cta: '阅读花屏优化复盘',
+      resourcesHref: './EngineeringProjects/camera-artifacts/index.html'
+    }),
+    Object.freeze({
+      id: 'screen-camera-reconnect', order: '06', kind: 'project', tabTitle: '重连优化',
+      kicker: 'ENGINEERING LOG · FIRST FRAME', title: '屏幕与摄像头重连',
+      subtitle: '从配对开始，一直追到首帧显示',
+      summary: '串起配对、Wi-Fi、TCP 与首帧显示，阅读完整时序图、关键函数源码和板测记录，复盘重连体验。',
+      href: './KnowledgeBase/index.html?module=project-screen-camera-reconnect-1',
+      accent: '#7ce6b7',
+      stats: Object.freeze([
+        Object.freeze({ value: '1 秒', label: '进配对复盘' }),
+        Object.freeze({ value: '首帧', label: '端到端时序' })
+      ]),
+      milestones: Object.freeze(['配对 / Wi-Fi', 'TCP / 首帧显示', '函数源码 / 板测']),
+      insight: '拆开连接的每一段等待，理解恢复链路如何协作。',
+      cta: '阅读屏幕重连复盘',
+      resourcesHref: './EngineeringProjects/screen-camera-reconnect/index.html'
+    }),
+    Object.freeze({
+      id: 'psram-4mb', order: '07', kind: 'project', tabTitle: '4 MB 内存',
+      kicker: 'ENGINEERING LOG · MEMORY', title: '4 MB PSRAM 内存优化',
+      subtitle: '把有限内存，留给真正需要的业务',
+      summary: '面向 HX3508C 等小内存芯片，整理链接脚本、配置宏、视频缓存和拍照录像的内存调整指引。',
+      href: './KnowledgeBase/index.html?module=project-psram-4mb-1',
+      accent: '#c4acff',
+      stats: Object.freeze([
+        Object.freeze({ value: '4 MB', label: 'PSRAM 预算' }),
+        Object.freeze({ value: '3', label: '配套源码文件' })
+      ]),
+      milestones: Object.freeze(['链接脚本 / 配置宏', '视频缓存 / 内存', '源码文件 / 修改包']),
+      insight: '对照原始指引与配置源码，按具体业务分配内存。',
+      cta: '阅读内存优化指引',
+      resourcesHref: './EngineeringProjects/psram-4mb/index.html'
     })
   ])
 });

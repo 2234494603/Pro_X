@@ -26,7 +26,12 @@
 
       function getHtml(module) {
         if (!htmlCache.has(module.id)) {
-          htmlCache.set(module.id, typeof module.html === 'string' ? module.html : decoder.decode(bytesFromBase64(module.base64)));
+          let html = typeof module.html === 'string' ? module.html : decoder.decode(bytesFromBase64(module.base64));
+          if (module.baseHref) {
+            const base = new URL(module.baseHref, document.baseURI).href;
+            html = html.replace(/<head\b[^>]*>/i, head => head + '<base href="' + base + '">');
+          }
+          htmlCache.set(module.id, html);
         }
         return htmlCache.get(module.id);
       }
@@ -45,6 +50,7 @@
       }
 
       function framedHtml(module) {
+        if (module.preserveAppearance) return getHtml(module);
         const themeUrl = new URL('./Interface/manual-frame-theme.css', document.baseURI).href;
         const themeLink = '<link rel="stylesheet" href="' + themeUrl + '">';
         const behaviorUrl = new URL('./Function/manual-frame-behavior.js', document.baseURI).href;
@@ -157,7 +163,7 @@
 
       function downloadCurrent() {
         const link = document.createElement('a');
-        link.href = blobUrl(current);
+        link.href = current.sourceHref ? new URL(current.sourceHref, document.baseURI).href : blobUrl(current);
         link.download = current.fileName;
         link.click();
       }

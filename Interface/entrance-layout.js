@@ -50,7 +50,7 @@ document.getElementById('entranceRoot').innerHTML = String.raw`
       <span class="entrance-orbit" aria-hidden="true"><i></i></span>
       <span id="entranceFooter"></span>
       <span class="footer-separator" aria-hidden="true"></span>
-      <span>BUILD · TEST · ITERATE</span>
+      <a href="./EngineeringProjects/index.html" style="color:inherit;text-underline-offset:4px">博客文档与附件 ↗</a>
     </footer>
   </main>
 `;
