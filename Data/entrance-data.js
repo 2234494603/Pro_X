@@ -2,9 +2,9 @@
 
 window.LVGL_ENTRANCE_CONTENT = Object.freeze({
   title: 'Pro-X',
-  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—07',
+  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—08',
   statement: '从系统与界面出发，走进真实工程现场。',
-  attribution: '2 条学习航线 · 5 组工程博客，滚动切换每一段实践',
+  attribution: '2 条学习航线 · 6 组工程博客，滚动切换每一段实践',
   footer: 'FreeRTOS · LVGL · ENGINEERING NOTES',
   routes: Object.freeze([
     Object.freeze({
@@ -120,6 +120,22 @@ window.LVGL_ENTRANCE_CONTENT = Object.freeze({
       insight: '对照原始指引与配置源码，按具体业务分配内存。',
       cta: '阅读内存优化指引',
       resourcesHref: './EngineeringProjects/psram-4mb/index.html'
+    }),
+    Object.freeze({
+      id: 'video-stutter', order: '08', kind: 'project', tabTitle: '卡顿与断联',
+      kicker: 'ENGINEERING LOG · JBM640', title: '画面卡顿与断联优化',
+      subtitle: '信号变弱时，该不该断开连接？',
+      summary: '从两端天线阻抗匹配讲起，沿源码追踪 TCP 双向心跳、视频恢复和重连时机。',
+      href: './KnowledgeBase/index.html?module=project-video-stutter-1',
+      accent: '#70ddff',
+      stats: Object.freeze([
+        Object.freeze({ value: '1 秒', label: '心跳周期' }),
+        Object.freeze({ value: '5 秒', label: '心跳超时' })
+      ]),
+      milestones: Object.freeze(['天线 / 阻抗匹配', '心跳 / 超时演示', '源码 / 配置实测']),
+      insight: '对照心跳和解码时间，分清断联和画面冻结。',
+      cta: '阅读卡顿与断联复盘',
+      resourcesHref: './EngineeringProjects/video-stutter/index.html'
     })
   ])
 });

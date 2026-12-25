@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JBM640 画面卡顿与断联优化 · 天线阻抗匹配与 TCP 双向心跳</title>
+<style>
+@page { size:A4; margin:0 }
+* { box-sizing:border-box }
+body { margin:0; background:#eaf0f5; color:#183049; font:14px/1.55 "Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif }
+.page { width:210mm; min-height:297mm; margin:15px auto; padding:16mm 16mm 15mm; position:relative; background:#fff; box-shadow:0 8px 28px #18304918; break-after:page; overflow:hidden }
+.page:last-child { break-after:auto }
+.eyebrow { color:#0f65bd; font-size:11px; letter-spacing:1.2px; font-weight:800 }
+h1 { margin:9px 0 6px; font-size:29px; line-height:1.25; letter-spacing:.2px }
+h2 { margin:0 0 10px; color:#0c63b9; font-size:21px; line-height:1.3 }
+h3 { margin:0 0 6px; font-size:14px }
+p { margin:6px 0 }
+.lead { font-size:16px; line-height:1.55; color:#28445d }
+.muted,.small { color:#5f7181 }
+.small { font-size:11px }
+.topline { height:5px; width:55px; border-radius:5px; background:#f2a141; margin:13px 0 }
+.callout { padding:10px 13px; border-left:4px solid #1b79c8; border-radius:6px; background:#edf6ff; margin:12px 0; font-size:13px }
+.callout.orange { border-color:#e39027; background:#fff5e8 }
+.callout strong { display:block; color:#14578f; margin-bottom:3px }
+.callout.orange strong { color:#92500d }
+.statrow { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:15px 0 }
+.stat { border:1px solid #d5e4f0; background:#f6faff; border-radius:8px; padding:11px 12px; min-height:85px }
+.stat b { display:block; font-size:23px; color:#0a65be; line-height:1.2 }
+.stat span { display:block; font-size:11px; color:#5d7084; margin-top:4px }
+.figure { border:1px solid #d7e1eb; background:#f8fbfe; border-radius:9px; padding:12px; margin:12px 0; break-inside:avoid }
+.figure figcaption { margin-bottom:10px; color:#1d4f7a; font-size:12px; font-weight:800 }
+.figure figcaption em { display:inline-block; margin-right:7px; padding:1px 6px; color:#fff; background:#176eb9; font-size:10px; border-radius:3px; font-style:normal }
+.flow { display:flex; align-items:stretch; gap:5px }
+.flow .box { flex:1; min-width:0; padding:9px 5px; text-align:center; border:1px solid #b9d7ee; border-radius:6px; background:#eaf5fe }
+.flow .box strong { display:block; font-size:12px }
+.flow .box small { display:block; font-size:10px; line-height:1.25; color:#60758a; margin-top:4px }
+.flow .arrow { align-self:center; color:#1974bf; font-size:19px; font-weight:bold }
+.flow .box.warn { border-color:#f4c583; background:#fff2df }
+.flow .box.good { border-color:#89d3c5; background:#e5f8f2 }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.panel { border:1px solid #d7e1eb; border-radius:7px; padding:11px; background:#fff; break-inside:avoid }
+.panel.blue { background:#f4f9ff }
+.panel.orange { background:#fff9ef }
+.panel h3 { color:#185f9f }
+.panel.orange h3 { color:#9a5a0b }
+.panel p { font-size:12px; line-height:1.48 }
+.photo-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px }
+.photo-card { margin:0; border:1px solid #d7e1eb; border-radius:8px; background:#f8fafc; overflow:hidden }
+.photo-card img { width:100%; height:300px; object-fit:contain; display:block; background:#172435 }
+.photo-card figcaption { padding:7px 9px 9px; font-size:11px; color:#40566a; line-height:1.45 }
+.photo-card b { display:block; font-size:12px; color:#165687 }
+.match-values { display:grid; grid-template-columns:repeat(2,1fr); gap:9px; margin:10px 0 }
+.match-values div { border:1px solid #e7d4b4; background:#fff8ea; padding:9px; border-radius:7px }
+.match-values b { display:block; color:#9a5709 }
+.match-values span { font-size:12px }
+.chain { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
+.chain div { padding:10px 7px; background:#f0f6fd; border-top:3px solid #1b78c5; border-radius:4px; text-align:center; font-size:12px; line-height:1.4 }
+.chain div:nth-child(2) { border-color:#e39027; background:#fff5e8 }
+.chain div:nth-child(3) { border-color:#e39027; background:#fff5e8 }
+.chain div:nth-child(4) { border-color:#cf674b; background:#fff0e9 }
+.timeline { display:grid; grid-template-columns:74px 1fr 55px; gap:8px; align-items:center; margin:8px 0 }
+.timeline span { font-size:11px; color:#466074 }
+.bartrack { height:21px; background:#e4ebf2; border-radius:5px; overflow:hidden; position:relative }
+.bar { display:block; height:100%; background:#1687bc }
+.bar.bad { background:#db7459 }
+.bar.mid { background:#efa948 }
+.timeline b { text-align:right; font-size:12px }
+.legend { font-size:10px; color:#52687a; margin-top:8px }
+.log { padding:9px 11px; margin:9px 0; border-radius:6px; background:#172b3c; color:#e9f7ff; font:11px/1.5 Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+.graph { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:9px 0 }
+.branch { border:1px solid #b8d7ea; background:#f5fbff; padding:10px; border-radius:8px; font-size:12px }
+.branch b { display:block; color:#0f609f; margin-bottom:4px }
+.branch.orange { border-color:#efc88e; background:#fff8ee }
+.branch.orange b { color:#a7630c }
+.funnel { display:grid; grid-template-columns:1fr; gap:5px; max-width:530px; margin:auto }
+.funnel div { padding:8px 10px; border-radius:5px; text-align:center; font-size:12px; background:#eaf5fd; border:1px solid #bdd9ef }
+.funnel div:nth-child(3) { background:#fff2df; border-color:#f0ce9d }
+.funnel div:nth-child(5) { background:#ffefe8; border-color:#edbaaa }
+.funnel i { text-align:center; color:#1872af; font-style:normal; line-height:1 }
+table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px; line-height:1.43; margin:9px 0 }
+th,td { border:1px solid #d5e1eb; padding:7px; vertical-align:top }
+th { background:#eaf4fc; color:#185f9d; text-align:left }
+.badge { display:inline-block; padding:2px 7px; border-radius:9px; background:#e5f4ff; color:#135c9b; font-size:10px; font-weight:bold }
+.badge.orange { background:#fff0dd; color:#a45b05 }
+.footer { position:absolute; left:16mm; right:16mm; bottom:8mm; border-top:1px solid #dbe4ed; padding-top:5px; display:flex; justify-content:space-between; color:#738496; font-size:10px }
+.source { font-size:10px; color:#657687; line-height:1.4 }
+@media screen and (max-width:850px) { .page { width:100%; min-height:auto; margin:0 0 10px; padding:24px; box-shadow:none } .photo-card img { height:260px } .footer { position:static; margin-top:20px } }
+@media screen and (max-width:560px) { .statrow,.two,.photo-grid,.match-values,.graph { grid-template-columns:1fr } .flow { flex-wrap:wrap } .flow .box { flex-basis:29% } .flow .arrow { display:none } .chain { grid-template-columns:1fr 1fr } .photo-card img { height:360px } }
+@media print { body { background:#fff; print-color-adjust:exact; -webkit-print-color-adjust:exact } .page { margin:0; height:297mm; box-shadow:none; page-break-after:always } .page:last-child { page-break-after:auto } }
+code { font: .95em Consolas, "Microsoft YaHei", monospace; overflow-wrap:anywhere; color:#115388 }
+pre.log { font-size:12px; line-height:1.55; tab-size:2 }
+.eyebrow { margin-bottom:10px }
+.steps { padding-left:1.6em; margin:8px 0 }
+.steps li { padding-left:.2em; margin-bottom:.6em }
+.steps li::marker { font-weight:700; color:#0961ab }
+.photo-card a { cursor:zoom-in; display:block }
+.photo-card a:focus-visible { outline-offset:-4px }
+.toc { display:none }
+.lab { border:1px solid #badbec; border-radius:10px; padding:16px; margin:14px 0; background:#f2f9ff }
+.lab label { display:flex; justify-content:space-between; align-items:baseline; font-weight:700; gap:10px }
+.lab output { color:#095894; font:700 19px Consolas,monospace; white-space:nowrap }
+.lab input { display:block; width:100%; margin:9px 0; accent-color:#0d6abc; cursor:pointer }
+.lab p { margin:8px 0 0 }
+.lab .ticks { display:flex; justify-content:space-between; color:#466074; font-size:12px }
+.lab .choices { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 10px }
+button { background:white; padding:7px 11px; font:inherit; color:#13568c; border:1px solid #b0cee6; border-radius:6px; cursor:pointer }
+button:hover { background:#e6f1fb }
+:focus-visible { outline:3px solid #cb6b04; outline-offset:2px }
+.outcome { border-left:4px solid #008776; padding:9px 12px; background:white; line-height:1.6 }
+.outcome[data-state="1"] { border-color:#d97908 }
+.outcome[data-state="2"] { border-color:#b7392c }
+@media screen {
+  body { overflow-wrap:anywhere; background:#e8eff5; line-height:1.75; font-size:16px }
+  .page { width:min(100%,900px); min-height:0; padding:clamp(20px,5vw,56px); margin:14px auto; scroll-margin-top:65px; border-radius:12px }
+  .footer { position:static; margin-top:2em; gap:1em; font-size:12px; color:#54697a }
+  .footer span:last-child { flex-shrink:0 }
+  .toc { position:sticky; top:0; z-index:5; display:flex; overflow-x:auto; background:#123451; padding:6px max(8px,calc((100% - 860px)/2)); gap:2px; scrollbar-width:thin }
+  .toc button { background:transparent; border:0; flex-shrink:0; font-size:14px; padding:7px 11px; color:#e9f4ff }
+  .toc button:hover,.toc [aria-current] { background:#23577e; color:#fff; box-shadow:inset 0 -3px #ffbc63 }
+  .toc button:focus-visible { outline-offset:-3px }
+  h1 { font-size:clamp(26px,4vw,36px) }
+  h2 { font-size:clamp(22px,3vw,28px) }
+  h3 { font-size:17px; margin-top:14px }
+  .panel h3 { margin-top:0 }
+  .figure,.panel { padding:16px }
+  .figure figcaption,.panel p,.branch,.chain div,.funnel div,.flow .box strong,.timeline span,.timeline b,table,.match-values span { font-size:14px }
+  .flow .box small,.photo-card figcaption,.stat span,.source,.legend,.small,.eyebrow { font-size:13px; line-height:1.65 }
+  .photo-card b { font-size:15px }
+  .photo-card img { height:clamp(245px,42vw,390px) }
+  .timeline { grid-template-columns:78px 1fr 82px }
+  .callout,.lead { font-size:16px }
+  .log,pre.log { padding:14px; font-size:14px; line-height:1.65 }
+  .statrow,.two,.photo-grid,.match-values,.graph { gap:12px }
+  .statrow > *,.two > *,.graph > * { min-width:0 }
+}
+@media screen and (max-width:650px) {
+  .page { border-radius:0; padding:23px 16px }
+  .flow { display:grid; grid-template-columns:1fr; gap:0 }
+  .flow .arrow { display:block; justify-self:center; transform:rotate(90deg); line-height:1.15 }
+  .flow .box small { margin-top:0 }
+  .statrow,.two,.photo-grid,.match-values,.graph { grid-template-columns:1fr }
+  .stat { min-height:0 }
+  .timeline { grid-template-columns:66px 1fr 68px; gap:4px }
+  .timeline span,.timeline b { font-size:12px }
+  .figure { padding:11px }
+  .lab { padding:10px }
+  .log,pre.log { font-size:12px; padding:10px }
+  .toc { display:grid; grid-template-columns:repeat(4,1fr); padding:4px }
+  .toc button { font-size:13px; padding:6px 0 }
+  .page { scroll-margin-top:88px }
+  table,tbody,tr,td { display:block; width:100% }
+  thead { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden }
+  tr { margin-bottom:10px }
+  td { border-bottom:0 }
+  td:first-child { background:#eaf4fc; color:#185f9d; font-weight:bold }
+  td:last-child { border-bottom:1px solid #d5e1eb }
+}
+details { margin:12px 0; padding:10px 13px; border:1px solid #bdd9ef; border-radius:8px }
+summary { color:#175a93; font-weight:700; cursor:pointer }
+details pre.log { font-size:13px }
+@media print { details,.lab .choices,.lab input,.lab .ticks,.screen-only { display:none } }
+.rf-links { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+.equations { padding:3px 16px; background:#f4f9ff; border-left:3px solid #1974bf }
+.equations p { padding:8px 0; color:#115388; font-size:1.07em; margin:0 }
+.equations p + p { border-top:1px solid #ccdfee }
+.equations small { display:block; color:#28445d; font-size:.9em }
+.circuit svg { display:block; max-width:100%; width:530px; margin:0 auto }
+.power-track { background:#118175; overflow:hidden; height:18px; border-radius:5px }
+#reflectedBar { margin-left:auto; height:100%; background:#e39027 }
+.power-labels { display:flex; justify-content:space-between; flex-wrap:wrap; color:#12685d; margin:5px 0 }
+#reflected { color:#904708 }
+#rfLab h3 { margin-top:0 }
+#rfLab input { margin-bottom:16px }
+@media print {
+  #matching { font-size:13px; line-height:1.48 }
+  .circuit svg { width:425px }
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="文章目录">
+  <button data-go="case">现场复盘</button><button data-go="rf">阻抗匹配</button>
+  <button data-go="ping">双向心跳</button><button data-go="timeout">超时演示</button>
+  <button data-go="media">视频恢复</button><button data-go="setup">配置流程</button>
+  <button data-go="logs">历史日志</button><button data-go="verify">验收</button>
+</nav>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const toc = document.querySelector('.toc');
+  document.querySelectorAll('[data-go]').forEach(button => {
+    const section = document.getElementById(button.dataset.go);
+    button.addEventListener('click', () => {
+      section.scrollIntoView({block:'start'});
+      section.focus({preventScroll:true});
+    });
+  });
+  const items = Array.from(toc.querySelectorAll('button'), button => ({
+    button, section:document.getElementById(button.dataset.go)
+  }));
+  let current;
+  function updateMenu() {
+    const active = items.filter(item => item.section.getBoundingClientRect().top <= toc.offsetHeight + 28).pop() || items[0];
+    if (current === active.button) return;
+    current?.removeAttribute('aria-current');
+    current = active.button;
+    current.setAttribute('aria-current', 'location');
+    if (current.offsetLeft < toc.scrollLeft || current.offsetLeft + current.offsetWidth > toc.scrollLeft + toc.clientWidth) {
+      toc.scrollLeft = current.offsetLeft - (toc.clientWidth - current.offsetWidth) / 2;
+    }
+  }
+  window.addEventListener('scroll', updateMenu, {passive:true});
+  window.addEventListener('resize', updateMenu);
+  updateMenu();
+
+  const resistance = document.getElementById('resistance');
+  const reactance = document.getElementById('reactance');
+  function updateMatch() {
+    const R = resistance.valueAsNumber;
+    const X = reactance.valueAsNumber;
+    const z0 = 50;
+    const fraction = ((R - z0) ** 2 + X ** 2) / ((R + z0) ** 2 + X ** 2);
+    const magnitude = Math.sqrt(fraction);
+    const s11 = fraction === 0 ? '−∞' : (10 * Math.log10(fraction)).toFixed(2);
+    const loss = fraction === 0 ? '∞' : (-10 * Math.log10(fraction)).toFixed(2);
+    const vswr = magnitude === 1 ? '∞' : ((1 + magnitude) / (1 - magnitude)).toFixed(2);
+    document.getElementById('rValue').value = R + ' Ω';
+    document.getElementById('xValue').value = X + ' Ω';
+    document.getElementById('reflectedBar').style.width = (fraction * 100) + '%';
+    document.getElementById('absorbed').textContent = '进入网络 ' + (100 * (1 - fraction)).toFixed(2) + '%';
+    document.getElementById('reflected').textContent = '反射 ' + (100 * fraction).toFixed(2) + '%';
+    document.getElementById('rfReadings').textContent =
+      'S₁₁ ' + s11 + ' dB　·　回波损耗 ' + loss + ' dB　·　驻波比 ' + vswr;
+  }
+  resistance.addEventListener('input', updateMatch);
+  reactance.addEventListener('input', updateMatch);
+  document.querySelectorAll('[data-z]').forEach(button => {
+    button.addEventListener('click', () => {
+      [resistance.value, reactance.value] = button.dataset.z.split(',');
+      updateMatch();
+    });
+  });
+  updateMatch();
+
+  const slider = document.getElementById('age');
+  const result = document.getElementById('outcome');
+  function displayAge() {
+    const age = Number(slider.value);
+    document.getElementById('ageValue').value = age + ' ms';
+    const state = age >= 5000 ? 2 : age >= 2000 ? 1 : 0;
+    result.dataset.state = state;
+    result.textContent = [
+      age === 0 ? '正常 · 有效应答刷新了 last_rx_ms，清除疑似失联标记。' : '正常 · 保持当前连接，继续等待应答。',
+      '疑似失联 · 保留 TCP，继续发送心跳。再等 ' + (5000 - age) + ' ms 仍无有效应答才会超时。',
+      '应答超时 · 摄像头退出当前会话，关闭旧连接。网络就绪时约 200 ms 后重试 TCP。'
+    ][state];
+  }
+  slider.addEventListener('input', displayAge);
+  document.querySelectorAll('[data-ms]').forEach(button => {
+    button.addEventListener('click', () => {
+      slider.value = button.dataset.ms;
+      displayAge();
+    });
+  });
+  displayAge();
+});
+</script>
+<section class="page" id="case" tabindex="-1">
+  <div class="eyebrow">JBM640 · 工程复盘 · 画面卡顿与断联优化</div>
+  <h1>画面一直卡顿，为什么还会反复断联？</h1>
+  <div class="topline"></div>
+  <p class="lead">JBM640 在近距离就持续卡顿，拉远后更明显，遇到短时遮挡还可能跳回连接页。现场完成两端天线阻抗匹配，并把软件断联判断从 RSSI 阈值改为 TCP 双向心跳后，画面恢复流畅，连接也稳定了。</p>
+  <div class="callout"><strong>两项改动分别解决什么？</strong>硬件调整天线馈点的匹配网络，减少射频能量反射，给视频传输留出余量。软件在短时波动时保留连接，视频停住先请求关键帧，持续无响应才重建会话。</div>
+  <h3>回看卡顿时的现场记录</h3>
+  <div class="statrow">
+    <div class="stat"><b>约 24 fps</b><span>摄像头仍持续编码；编码帧率不等于屏幕出图帧率</span></div>
+    <div class="stat"><b>30 / 30</b><span>16:50:54 某 5 秒窗内，发送端 30 帧全部未及时获得完整反馈</span></div>
+    <div class="stat"><b>TCP 仍在线</b><span>同一会话心跳继续，视频完整反馈却可大幅下降</span></div>
+  </div>
+  <figure class="figure">
+    <figcaption><em>图 1</em>用户真正感受到的是“完整画面到屏幕”的节奏</figcaption>
+    <div class="flow">
+      <div class="box"><strong>Sensor</strong><small>采集</small></div><span class="arrow">→</span>
+      <div class="box"><strong>H.264</strong><small>约 24 fps 编码</small></div><span class="arrow">→</span>
+      <div class="box warn"><strong>无线链路</strong><small>分包、重传、反馈</small></div><span class="arrow">→</span>
+      <div class="box warn"><strong>完整帧</strong><small>丢一包也可能不能用</small></div><span class="arrow">→</span>
+      <div class="box"><strong>屏幕</strong><small>解码并显示</small></div>
+    </div>
+    <p class="small">“持续编码”和“持续出图”之间还隔着分包交付、反馈、参考帧恢复和解码。</p>
+  </figure>
+  <figure class="figure">
+    <figcaption><em>图 2</em>业务上的两种表现</figcaption>
+    <div class="two">
+      <div class="panel blue"><h3>近距离也卡</h3><p>说明基础视频发送、反馈与恢复链路值得单独检查。仅凭近距离卡顿，无法推定是天线匹配引起。</p></div>
+      <div class="panel orange"><h3>拉远后明显加重</h3><p>距离增加使链路余量变小。匹配网络、天线安装和环境可能放大丢包与重传，导致完整帧更难按时到达。</p></div>
+    </div>
+  </figure>
+  <p class="small">改善结果来自现场反馈。卡顿日志对应的测试版已经能收到心跳应答，说明防止误断联后，还要解决视频交付问题。两项改动各自带来的提升尚未单独测量。</p>
+  <div class="footer"><span>基于 2026-12-24 16:46–16:52 摄像头串口日志与两张板照</span><span>01 / 12</span></div>
+</section>
+
+<section class="page" id="rf" tabindex="-1">
+  <div class="eyebrow">硬件 · 摄像头与屏幕板</div>
+  <h2>天线阻抗匹配怎样缓解卡顿？</h2>
+  <p>天线装进外壳后，电池、地平面和走线会改变馈点阻抗。匹配网络把馈线看到的阻抗 <b>Z<sub>in</sub> = R + jX</b> 调到接近 <b>50 + j0 Ω</b>（以 50 Ω 系统为例），减少反射，让更多能量到达天线。</p>
+  <p>反射系数 <b>Γ = (Z<sub>in</sub> − 50) / (Z<sub>in</sub> + 50)</b>，阻抗单位为 Ω。反射功率占比为 <b>|Γ|²</b>，下面两页用一个 25 Ω 的例子演算。</p>
+  <div class="rf-links screen-only">
+    <button data-go="reflection">射频基础与反射计算 ↓</button>
+    <button data-go="matching">电感、电容怎么选 ↓</button>
+  </div>
+  <p class="small screen-only">点击板照可在新窗口查看原图。红色标注指向天线与匹配元件。</p>
+  <div class="photo-grid">
+    <figure class="photo-card">
+      <a href="assets/摄像头阻抗匹配.png" target="_blank" rel="noopener"><img src="assets/摄像头阻抗匹配.png" alt="摄像头板阻抗匹配网络，图中标注 0 欧、0.5 pF、6 pF"></a>
+      <figcaption><b>图 3 · 摄像头板</b>图示标注 0 Ω、0.5 pF、6 pF，位于天线馈线附近。</figcaption>
+    </figure>
+    <figure class="photo-card">
+      <a href="assets/屏幕板阻抗匹配.png" target="_blank" rel="noopener"><img src="assets/屏幕板阻抗匹配.png" alt="屏幕板阻抗匹配网络，图中标注 0 欧、1.8 pF、4.6 pF"></a>
+      <figcaption><b>图 4 · 屏幕板</b>图示标注 0 Ω、1.8 pF、4.6 pF，属于另一端的匹配网络。</figcaption>
+    </figure>
+  </div>
+  <div class="match-values">
+    <div><b>摄像头端</b><span>0 Ω · 0.5 pF · 6 pF</span></div>
+    <div><b>屏幕端</b><span>0 Ω · 1.8 pF · 4.6 pF</span></div>
+  </div>
+  <figure class="figure">
+    <figcaption><em>图 5</em>失配时，为什么距离越远越容易卡顿</figcaption>
+    <div class="chain">
+      <div>天线与馈线失配<br><strong>反射功率增加</strong></div>
+      <div>链路余量下降<br><strong>信号和重试空间变小</strong></div>
+      <div>视频分包更易丢失<br><strong>补传与等待增多</strong></div>
+      <div>完整帧间隔变长<br><strong>卡顿与恢复等待</strong></div>
+    </div>
+  </figure>
+  <div class="callout orange"><strong>先核对板号，再看元件值</strong>摄像头丝印为 JBM460 Camera V1.0，屏幕图标有 JBM640 Monitor V1.0。两图均标注 CA-2450-31-A。0 Ω 常作跳线，电容用于调整阻抗，串并联关系要查原理图。照片标值仅供识别位置，定版参数以对应板号的实物和 BOM 为准。</div>
+  <div class="footer"><span>图片来源：用户提供的摄像头板与屏幕板照片</span><span>02 / 12</span></div>
+</section>
+
+<section class="page" id="reflection" tabindex="-1">
+  <div class="eyebrow">射频基础 01 · 信号和反射</div>
+  <h2>射频里的 50 Ω 到底指什么？</h2>
+  <p>射频（RF）是用来无线传递信息的高频电信号。发射时，芯片把数据调制到载波上，信号沿电路板上的馈线传到天线，天线再把能量辐射出去。接收时过程相反。</p>
+  <p>以 2.45 GHz 为例，载波每秒振荡 24.5 亿次。自由空间波长 <b>λ = c / f ≈ 12.2 cm</b>，其中 c 是光速，f 是频率。板上波长通常更短，几厘米的走线就可能明显改变相位，测量时要说明从哪里看进去。</p>
+  <figure class="figure">
+    <figcaption><em>参考面</em>从馈线末端向匹配网络和天线看进去</figcaption>
+    <div class="flow">
+      <div class="box"><strong>射频芯片</strong><small>发出入射波</small></div><span class="arrow">→</span>
+      <div class="box"><strong>馈线 Z₀ = 50 Ω</strong><small>特性阻抗</small></div><span class="arrow">⇄</span>
+      <div class="box warn"><strong>匹配网络</strong><small>变换阻抗</small></div><span class="arrow">→</span>
+      <div class="box good"><strong>天线</strong><small>辐射电磁波</small></div>
+    </div>
+    <p>这里的 50 Ω 是馈线上单向行波的电压与电流之比。用万用表测通断，无法得到这个射频阻抗。若输入阻抗偏离馈线的特性阻抗，部分波就会沿馈线返回。</p>
+  </figure>
+  <h3>会看这三个量，就能读懂网络分析仪</h3>
+  <div class="equations">
+    <p><b>输入阻抗</b>　Z<sub>in</sub> = R + jX<small>R 是电阻分量，包含辐射和损耗。X 是电抗，正值呈感性，负值呈容性。j² = −1。50 Ω 系统的匹配目标是 R = 50 Ω 且 X = 0 Ω。</small></p>
+    <p><b>反射系数</b>　Γ = (Z<sub>in</sub> − Z₀) / (Z<sub>in</sub> + Z₀)<small>Γ 是反射电压波与入射电压波的比值。对实数 Z₀，功率反射比例为 |Γ|²，进入网络的净功率比例为 1 − |Γ|²。</small></p>
+    <p><b>仪表读数</b>　S₁₁(dB) = 20 log₁₀|Γ|<small>在同一参考面，回波损耗 RL = −S₁₁(dB)，电压驻波比 VSWR = (1 + |Γ|) / (1 − |Γ|)。匹配越好，S₁₁ 越负，RL 越大，驻波比越接近 1。</small></p>
+  </div>
+  <div class="callout"><strong>手算一次 · 天线侧为 25 + j0 Ω</strong>Γ = (25 − 50) / (25 + 50) = −1/3。反射功率占 1/9，约 11.11%。此时 S₁₁ 约为 −9.54 dB，回波损耗约为 9.54 dB，驻波比为 2。</div>
+  <div class="lab screen-only" id="rfLab">
+    <h3>试一试 · 改变阻抗，看多少功率被反射</h3>
+    <label for="resistance">电阻 R <output id="rValue" for="resistance">25 Ω</output></label>
+    <input id="resistance" type="range" min="0" max="150" value="25">
+    <label for="reactance">电抗 X <output id="xValue" for="reactance">0 Ω</output></label>
+    <input id="reactance" type="range" min="-100" max="100" value="0">
+    <div class="choices">
+      <button data-z="25,0">手算例子</button><button data-z="50,25">电阻刚好，仍有电抗</button>
+      <button data-z="50,0">理想匹配</button><button data-z="0,0">短路</button>
+    </div>
+    <div class="power-track" aria-hidden="true"><div id="reflectedBar"></div></div>
+    <div id="rfResult" role="status">
+      <div class="power-labels"><b id="absorbed"></b><b id="reflected"></b></div>
+      <p id="rfReadings"></p>
+    </div>
+    <p class="small">按 50 Ω 参考阻抗计算。进入网络的功率中还有元件、走线和天线的损耗，只有一部分最终辐射到空间。</p>
+  </div>
+  <div class="footer"><span>2.45 GHz 为演算频点，实际调试需覆盖产品使用的信道</span><span>03 / 12</span></div>
+</section>
+
+<section class="page" id="matching" tabindex="-1">
+  <div class="eyebrow">射频基础 02 · 从阻抗算到元件值</div>
+  <h2>一颗小电容，怎样改变天线阻抗？</h2>
+  <p>电感在磁场中储能，电容在电场中储能。在交流电路里，两者引起的电压、电流相位差方向相反。用串联和并联组合，就能改变馈线看到的电阻和电抗。</p>
+  <div class="two">
+    <div class="panel blue"><h3>电感的电抗为正</h3><b>X<sub>L</sub> = 2πfL</b><p>频率越高，感抗越大。在 2.45 GHz，1 nH 的理想电感约为 +15.4 Ω。</p></div>
+    <div class="panel orange"><h3>电容的电抗为负</h3><b>X<sub>C</sub> = −1 / (2πfC)</b><p>同一频率下，电容越大，容抗绝对值越小。0.5 pF 约为 −130 Ω，6 pF 约为 −10.8 Ω。</p></div>
+  </div>
+  <p class="small">公式中 f 用 Hz，L 用 H，C 用 F。1 GHz = 10⁹ Hz，1 nH = 10⁻⁹ H，1 pF = 10⁻¹² F。以上按理想元件计算，实物还会受到封装、焊盘和接地过孔的影响。</p>
+  <h3>沿用上页的 25 Ω 例子，怎样匹配到 50 Ω？</h3>
+  <figure class="figure circuit">
+    <figcaption><em>教学电路</em>假设天线在 2.45 GHz 恰好为 25 + j0 Ω，选择输入端并联电容、再串联电感的 L 型网络。</figcaption>
+    <svg viewBox="0 0 530 155" role="img" aria-label="50 欧馈线接输入节点，节点并联电容到地，另一支路通过串联电感接 25 欧等效天线负载到地">
+      <g stroke="#1b5480" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M31 46H205 M317 46H408V61 M408 105V130H31 M144 46V81 M144 93V130"/>
+        <path stroke="#a45509" d="M205 46a14 14 0 0 1 28 0a14 14 0 0 1 28 0a14 14 0 0 1 28 0a14 14 0 0 1 28 0 M125 81H163 M125 93H163"/>
+        <path d="M398 61h20v44h-20z M144 130v9 M128 139h32 M135 145h18 M141 151h6"/>
+        <circle cx="27" cy="46" r="4"/><circle cx="27" cy="130" r="4"/>
+        <circle cx="144" cy="46" r="3" fill="#1b5480"/><circle cx="144" cy="130" r="3" fill="#1b5480"/>
+      </g>
+      <g font-size="17" fill="#154971" font-weight="bold">
+        <text x="16" y="29">50 Ω 馈线</text><text x="261" y="22" text-anchor="middle">L ≈ 1.62 nH</text>
+        <text x="177" y="93">C ≈ 1.30 pF</text><text x="435" y="78">天线</text><text x="435" y="101">25 Ω</text>
+      </g>
+    </svg>
+  </figure>
+  <ol class="steps">
+    <li><b>先算变换比对应的 Q。</b>对这个高阻端并联、低阻端串联的纯电阻例子，Q = √(50 / 25 − 1) = 1。</li>
+    <li><b>串联电感。</b>所需 X<sub>L</sub> = Q × 25 Ω = 25 Ω，代入 L = X<sub>L</sub> / (2πf)，得到约 <b>1.62 nH</b>。该支路阻抗变成 25 + j25 Ω。</li>
+    <li><b>并联电容。</b>所需 |X<sub>C</sub>| = 50 Ω / Q = 50 Ω，代入 C = 1 / (2πf |X<sub>C</sub>|)，得到约 <b>1.30 pF</b>。</li>
+    <li><b>验算。</b>串联时阻抗相加，并联时导纳（阻抗的倒数）相加。用取整前的数值，1 / (25 + j25) + 1 / (−j50) = 0.02 − j0.02 + j0.02 = 0.02 S。取倒数即 50 Ω。</li>
+  </ol>
+  <div class="callout orange"><strong>实板要先测，再选元件</strong>这张图演示一种理想解。照片无法确定元件的串并联关系，也没有给出装机后的复阻抗。实际天线若带电抗，须用测得的 R + jX 和原理图重新计算，不能直接照抄示例值。</div>
+  <h3>怎样验证匹配效果</h3>
+  <ol class="steps">
+    <li>按实际外壳、线束和天线位置装配，确认工作信道。先断电并隔离射频芯片，将矢量网络分析仪（VNA）的校准参考面移到匹配网络输入端，测量包含匹配网络的天线端 S11。</li>
+    <li>看工作频段内的曲线和史密斯圆图，每次只调整一个元件再复测。S11 为 −10 dB、−20 dB 时，分别有 10%、1% 功率反射。辐射效率还要另测。</li>
+    <li>固定固件、距离和方向，分别对照两端调整前后的视频完整帧间隔、补传次数和最长冻结时间。</li>
+  </ol>
+  <div class="footer"><span>L 型匹配网络 · 理想元件、单频点、纯电阻负载示例</span><span>04 / 12</span></div>
+</section>
+
+<section class="page" id="ping" tabindex="-1">
+  <div class="eyebrow">软件 01 · 从信号强度到双向心跳</div>
+  <h2>有人经过，为什么旧版会跳回连接页？</h2>
+  <p>RSSI 表示接收信号强度，数值越负通常越弱。人走过两端之间，遮挡或反射可能让信号短暂变弱。这时，相机和屏幕可能仍在互发数据。</p>
+  <div class="two">
+    <div class="panel orange"><h3>旧版根据弱信号安排重配</h3><p>以屏幕版 <code>2cd0bcc</code> 的 <code>project/main.c</code> 为例，连续收到两次 ≤ −85 dBm 的事件可安排重配，≥ −75 dBm 时清除弱信号标记。事件间隔不固定，两次可能挨得很近。</p></div>
+    <div class="panel blue"><h3>新版看对端是否响应</h3><p>假设连续读到 −86、−87 dBm，心跳仍按时往返。新版会保留连接。摄像头可以降低码率，屏幕可以减少信号格数，短时波动本身不会触发重配。</p></div>
+  </div>
+  <p class="small">现场还观察到点击鼠标时偶尔跳屏。复测时应同时记录 RSSI、Wi-Fi 事件、心跳和页面切换时刻，单凭时间接近无法认定鼠标是干扰源。</p>
+  <h3>沿着一条 TCP 连接读源码</h3>
+  <p>屏幕作为 Wi-Fi 接入点和 TCP 服务端，摄像头主动连接。TCP 三次握手建立连接。之后双方在这条连接里交换 24 字节的应用层控制帧。下图中的 ACK 是屏幕程序发出的应答。</p>
+  <figure class="figure">
+    <figcaption><em>时序</em>同一条 TCP 连接，先分配设备号，再周期探测</figcaption>
+    <div class="flow">
+      <div class="box"><strong>相机 → 屏幕</strong><small>type 0 · 报配置</small></div><span class="arrow">→</span>
+      <div class="box"><strong>屏幕 → 相机</strong><small>type 2 · 分配编号</small></div><span class="arrow">→</span>
+      <div class="box good"><strong>相机 → 屏幕</strong><small>type 7 · 心跳</small></div><span class="arrow">→</span>
+      <div class="box good"><strong>屏幕 → 相机</strong><small>type 8 · 应答</small></div>
+    </div>
+    <p class="small">摄像头首次拿到有效编号就发 type 7，同时为实时视频请求关键帧。之后约每秒一次心跳，无需反复建立 TCP。</p>
+  </figure>
+  <ol class="steps">
+    <li><b>发出探测。</b>摄像头 <code>bbm_send_connect_header()</code> 把设备号写入 <code>dev_magic</code>。心跳帧用 <code>packet_len</code> 装会话号，用 <code>ip_grp</code> 装递增序号。新连接换会话号，队列接收成功后才记下已发起的序号。</li>
+    <li><b>屏幕验收并回复。</b><code>tcp_handle_frame()</code> 核对设备和连接，再调用 <code>bbm_health_ping()</code>。首次有效心跳确定会话，之后拒收其他会话或重复序号。通过后更新时间，原样回传会话号和序号。</li>
+    <li><b>摄像头核对应答。</b><code>bbm_handle_connect_header()</code> 核对设备号，交给 <code>bbm_health_ack()</code> 检查会话和序号。只有有效应答才能刷新摄像头的计时。</li>
+  </ol>
+  <details>
+    <summary>对照源码 · 为什么 TCP 收到数据还要等满 24 字节？</summary>
+    <p>一次读取可能只拿到半个控制帧。摄像头的 <code>tcp_handle_client_thread()</code> 会保留已读长度，下一次从该偏移继续接收，并限制读取长度。下面两段取自第 1293、1306–1310 行，省略了错误处理和统计。</p>
+    <pre class="log">int n = recv(fd, (uint8_t *)&amp;header + received, sizeof(header) - received, 0);
+// …
+received += n;
+if (received == sizeof(header)) {
+    bbm_handle_connect_header(&amp;header);
+    received = 0;
+}</pre>
+    <p>若第一次读到 8 字节，还要再读 16 字节才交给解析函数。发送端的 <code>bbm_control_flush()</code> 同样记录已写的偏移量，避免心跳、电量和配置帧的字节交叉。</p>
+  </details>
+  <div class="callout"><strong>读旧教程时注意版本</strong>旧摄像头发 type 1 单向心跳。新版屏幕在尚未进入新心跳会话时兼容它。一旦建立 type 7 会话，旧 type 1 就不能再刷新时间。</div>
+  <div class="footer"><span>对照 babyprotocol_client_h264.c 第 988–1065 行和 babyprotocol_server_h264.c 第 1386–1632 行</span><span>05 / 12</span></div>
+</section>
+
+<section class="page" id="timeout" tabindex="-1">
+  <div class="eyebrow">软件 02 · 两端共用 bbm_link_health.h</div>
+  <h2>丢一次心跳，会立即断开吗？</h2>
+  <p>两端各有一个 <code>last_rx_ms</code>。新连接建立时先记下起点，之后屏幕看上次有效心跳，摄像头看上次有效应答。用当前时间减去它，得到本端已经等了多久。</p>
+  <pre class="log" aria-label="bbm_health_state 函数源码">static inline unsigned bbm_health_state(const struct bbm_link_health *health,
+                                        uint32_t now)
+{
+    uint32_t age = now - health-&gt;last_rx_ms;
+    return age &gt;= BBM_HEARTBEAT_TIMEOUT_MS ? 2U :
+           age &gt;= BBM_HEARTBEAT_SUSPECT_MS ? 1U : 0U;
+}</pre>
+  <div class="statrow">
+    <div class="stat"><b>0 · 正常</b><span>小于 2 秒，保持连接。</span></div>
+    <div class="stat"><b>1 · 疑似失联</b><span>满 2 秒但不足 5 秒，继续探测，保留 TCP。</span></div>
+    <div class="stat"><b>2 · 超时</b><span>满 5 秒，检查任务关闭旧连接，启动恢复。</span></div>
+  </div>
+  <div class="lab">
+    <label for="age">距上次有效应答 <output id="ageValue" for="age">2400 ms</output></label>
+    <input type="range" id="age" min="0" max="5000" step="100" value="2400">
+    <div class="ticks" aria-hidden="true"><span>0 秒</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5 秒</span></div>
+    <div class="choices">
+      <button data-ms="1000">漏收一次</button><button data-ms="2000">等到 2 秒</button>
+      <button data-ms="0">收到有效 ACK</button><button data-ms="5000">等到 5 秒</button>
+    </div>
+    <div id="outcome" class="outcome" data-state="1" role="status">疑似失联 · 保留 TCP，继续发送心跳。再等 2600 ms 仍无有效应答才会超时。</div>
+    <p class="small">演示只计算心跳分支，假定 Wi-Fi 正常、没有读写错误。每个按钮独立模拟一次检查。试试在 2.4 秒时收到应答，观察计时归零。</p>
+  </div>
+  <h3>为什么迟到的旧包不能证明新连接正常？</h3>
+  <p>假设当前会话为 12，摄像头已经排入序号 41，上次接受到 39。会话 12 的 40 可以接受，重复的 39、上一会话的 41 和尚未发起的 42 都要拒绝。</p>
+  <pre class="log" aria-label="应答窗口检查源码节选">if ((uint32_t)(health-&gt;sent - seq) &gt;= 5U)
+    return bbm_health_reject(health, BBM_HEART_ACK_WINDOW, session, seq);</pre>
+  <p>这里的 5 表示序号窗口，允许最近 5 个已发起的序号。通过所有检查后才执行 <code>health-&gt;last_rx_ms = now</code> 并清除疑似标记。若改心跳周期，要一起复核这个窗口和超时时间。</p>
+  <details>
+    <summary>对照源码 · 两端各在何时更新 last_rx_ms？</summary>
+    <p>下面是 <code>bbm_link_health.h</code> 第 61–94 行。阅读时从两次 <code>last_rx_ms = now</code> 向上看，所有提前返回的分支都会拒绝该包，不会推迟超时。</p>
+    <pre class="log">static inline int bbm_health_ping(struct bbm_link_health *health,
+                                 uint32_t session, uint32_t seq, uint32_t now)
+{
+    if (!session || (health-&gt;session &amp;&amp; health-&gt;session != session))
+        return bbm_health_reject(health, BBM_HEART_BAD_SESSION, session, seq);
+    if (!seq) return bbm_health_reject(health, BBM_HEART_ZERO_SEQ, session, seq);
+    if (health-&gt;received &amp;&amp; (int32_t)(seq - health-&gt;received) &lt;= 0)
+        return bbm_health_reject(health, BBM_HEART_OLD_SEQ, session, seq);
+    health-&gt;session = session;
+    health-&gt;received = seq;
+    health-&gt;last_rx_ms = now;
+    health-&gt;suspect = 0;
+    health-&gt;accepted++;
+    return 1;
+}
+
+static inline int bbm_health_ack(struct bbm_link_health *health,
+                                uint32_t session, uint32_t seq, uint32_t now)
+{
+    /* Do not accept unsent, duplicate, previous-session or very late replies. */
+    if (!health-&gt;sent) return bbm_health_reject(health, BBM_HEART_NO_SENT, session, seq);
+    if (session != health-&gt;session)
+        return bbm_health_reject(health, BBM_HEART_BAD_SESSION, session, seq);
+    if (!seq) return bbm_health_reject(health, BBM_HEART_ZERO_SEQ, session, seq);
+    if ((uint32_t)(health-&gt;sent - seq) &gt;= 5U)
+        return bbm_health_reject(health, BBM_HEART_ACK_WINDOW, session, seq);
+    if (health-&gt;received &amp;&amp; (int32_t)(seq - health-&gt;received) &lt;= 0)
+        return bbm_health_reject(health, BBM_HEART_OLD_SEQ, session, seq);
+    health-&gt;received = seq;
+    health-&gt;last_rx_ms = now;
+    health-&gt;suspect = 0;
+    health-&gt;accepted++;
+    return 1;
+}</pre>
+  </details>
+  <div class="footer"><span>摄像头 tcp_handle_client_thread() 检查应答，屏幕 bbm_lcd_check_sessions() 约每 80 ms 检查一次</span><span>06 / 12</span></div>
+</section>
+
+<section class="page" id="media" tabindex="-1">
+  <div class="eyebrow">软件 03 · 视频恢复与 TCP 重连</div>
+  <h2>心跳一直正常，为什么画面还能卡住？</h2>
+  <p>心跳每秒只需往返两个小包。UDP 视频的一帧却要分很多包，缺包、反馈延迟或解码停滞，都可能让屏幕停留在上一帧。屏幕程序因此同时检查两条时间线。</p>
+  <pre class="log" aria-label="屏幕端会话过期条件">static int bbm_lcd_session_expired(uint8_t slot)
+{
+    return !sys_status.wifi_connected ||
+           bbm_health_state(&amp;s_link_health[slot], (uint32_t)os_mseconds()) == 2U ||
+           bbm_lcd_media_age(slot) &gt;= BBM_MEDIA_TIMEOUT_MS;
+}</pre>
+  <p>代码里的 <code>||</code> 表示任意一项成立就满足关闭条件。视频还在更新也不能掩盖心跳超时。反过来，心跳正常也不能无限期保留一条不出图的会话。</p>
+  <h3>先尝试恢复画面</h3>
+  <p><code>bbm_lcd_media_age()</code> 比较“距上次收齐一帧”和“距上次成功解码”的时间，取较大值。尚无对应记录时从 TCP 接入开始算。以下各行共用这个计时起点。</p>
+  <table>
+    <thead><tr><th style="width:26%">媒体停滞时间</th><th>屏幕端动作</th><th>摄像头及画面</th></tr></thead>
+    <tbody>
+      <tr><td>已收过帧 ≥ 700 ms<br>或首帧 ≥ 1800 ms</td><td>保留 TCP，发 type 3 请求关键帧。恢复请求间隔至少 1 秒。</td><td>请求一张可独立解码的图像，让后续帧重新有参照。</td></tr>
+      <tr><td>≥ 3000 ms</td><td>在下一个允许发送的时机发 type 9，同一轮持续停滞只发起一次重启。</td><td>暂停推流，重开视频处理模块 VPP，重新推流并请求 I 帧。</td></tr>
+      <tr><td>≥ 10000 ms</td><td>记录 media_recovery_timeout 并关闭业务连接。</td><td>重建 TCP，重新分配编号和协商分辨率，等待新画面。</td></tr>
+    </tbody>
+  </table>
+  <div class="callout"><strong>页面跳转还要看解码时间</strong><code>BBM_VIDEO_FRAME_TIMEOUT_MS</code> 为 2000 ms。700 ms 是开始请求关键帧的门槛。屏幕判定视频就绪还要看近期组帧和解码结果，所以短暂停顿有机会在页面切换前恢复。</div>
+  <h3>确实断了，先恢复哪一层？</h3>
+  <div class="two">
+    <div class="panel blue"><h3>Wi-Fi 仍关联且对端已授权</h3><p>摄像头连接失败后依次等待 200、500、1000、2000 ms，后续最多等 2 秒。屏幕保留监听和绑定，给 TCP 约 15 秒恢复时间。新连接接入后，成功解码才清除累计恢复标记。</p></div>
+    <div class="panel orange"><h3>关联停滞或 Wi-Fi 已断</h3><p>授权设备在等待期满后仍未接入 TCP，屏幕复核状态后解除停滞关联，保留绑定。若驱动已报告真实掉线，或套接字关闭、读写出错，可提前处理，无需等心跳满 5 秒。</p></div>
+  </div>
+  <div class="footer"><span>屏幕端 babyprotocol_server_h264.c 第 222–260、374–433 行 · project/main.c 第 99–211 行</span><span>07 / 12</span></div>
+</section>
+
+<section class="page" id="setup" tabindex="-1">
+  <div class="eyebrow">配置实操 · 对照双板源码，按顺序检查</div>
+  <h2>怎样在工程里找到并验证这套配置？</h2>
+  <p>本次核对的摄像头工程是 <code>JBM640_Monitor_BBM_Cam</code>（73a2a20），屏幕工程是 <code>JBM640_Monitor_Screen_Cold</code>（205f3d3）。这两版已实现双向心跳，按下面的顺序读代码即可复现判断过程。</p>
+  <h3>1　先查 Wi-Fi 事件入口</h3>
+  <p>从两端 <code>project/events.c</code> 搜索 <code>IEEE80211_EVENT_RSSI</code>。沿摄像头 <code>project/wifi_pair.c</code> 的 <code>bbm_cam_repair_wifi_event()</code> 和屏幕 <code>project/main.c</code> 的 <code>bbm_screen_pair_wifi_event()</code> 往下读。确认弱信号更新读数、保留连接，真实断开或连接失败仍能触发恢复。</p>
+  <details>
+    <summary>从旧版迁移时，具体要改哪些调用？</summary>
+    <ol class="steps">
+      <li>先在旧版屏幕 <code>project/main.c</code> 搜 <code>BBM_RSSI_WEAK_EVENTS</code>。去掉弱信号分支触发 <code>bbm_repair_arm()</code> 的路径，两端都保留驱动断链事件、信号显示和码率控制。</li>
+      <li>对齐两端协议和公共头文件。在新连接初始化处用 <code>bbm_health_reset()</code> 设起点。相机分配新的非零会话号，屏幕等待第一条合法心跳。接上 type 7 的发送、校验和 type 8 的回包、验包。</li>
+      <li>在两端原有 TCP 任务中定期计算 <code>bbm_health_state()</code>。疑似时继续收发，超时时由持有套接字的任务关闭连接。不要让 RSSI、普通状态包或视频包改写心跳计时。</li>
+      <li>屏幕同时检查组帧与解码进度，补齐 type 3、type 9 和会话重建路径。在 <code>bbm_screen_pair_video_ready()</code> 收到有效解码通知后结束本轮恢复。</li>
+    </ol>
+    <p>只复制超时宏，旧固件不会自动发送或识别新的心跳包。先确保双端能完成一次有效往返，再测试超时和重连。</p>
+  </details>
+  <h3>2　核对两端的超时宏</h3>
+  <p>分别打开 <code>sdk/app/babyprotocol/bbm_link_health.h</code>。项目中的两份文件内容一致。先用默认值做基线，调参时两端一起核对，单位为毫秒。</p>
+  <pre class="log">#define BBM_HEARTBEAT_INTERVAL_MS  1000U
+#define BBM_HEARTBEAT_SUSPECT_MS   2000U
+#define BBM_HEARTBEAT_TIMEOUT_MS   5000U
+#define BBM_MEDIA_RESTART_MS       3000U
+#define BBM_MEDIA_TIMEOUT_MS      10000U</pre>
+  <p>同目录的 <code>babyprotocol_client_h264.c</code> 负责发送心跳和校验应答，弱信号进入和退出阈值 −78 / −72 dBm 用于码率控制。<code>babyprotocol_server_h264.c</code> 中查 <code>BBM_FRAME_GAP_MS</code>、<code>BBM_FIRST_FRAME_MS</code> 和 <code>BBM_SESSION_CHECK_MS</code>。</p>
+  <div class="callout orange"><strong>15 秒要到哪里改？</strong>屏幕的 <code>bbm_link_check()</code> 实际取 <code>project/main.c</code> 里的 <code>BBM_TCP_GRACE_MS</code>。只改公共头文件中的 <code>BBM_TCP_RECOVERY_MS</code> 不会改变这段等待。未授权关联使用单独的 3200 ms。</div>
+  <h3>3　打开诊断，检查构建与测试</h3>
+  <p>两端查看 <code>sdk/lib/zbar/include/config.h</code> 的 <code>BBM_DIAG_LOG_ENABLE</code>。当前默认摄像头为 0、屏幕为 1。需要抓双端日志时，调试版两端设为 1，核对编译参数有无覆盖，测完恢复原配置。该宏只控制日志。</p>
+  <pre class="log"># 在屏幕工程根目录运行，需 Python、GCC 和同级摄像头工程
+python -B tools/test_bbm_link_recovery.py
+# 如需制作测试固件，在两个工程根目录分别执行
+make build</pre>
+  <p class="small">本次 11 项主机回归通过。测试使用模拟硬件接口。构建需要配置好 CDK，屏幕编译成功会递增版本号。双板应配套升级，屏幕出厂 APP.bin 含 Loader，U 盘升级用项目规定的升级包。</p>
+  <h3>4　按同一会话号核对串口</h3>
+  <p>屏幕查 <code>[BBM HB]</code> 的 <code>accepted=1</code>，摄像头查 <code>[BBM RTT]</code> 的同一 <code>session</code> 和 <code>seq</code>。若 <code>rx_age_ms</code> 增长，查 <code>[BBM HEART]</code> 及拒收原因。若应答持续有效，改查 <code>[BBM DEADLINE]</code> 的 <code>frame_age_ms</code>、<code>decode_age_ms</code> 和 <code>[BBM VIDEO]</code> 恢复动作。</p>
+  <div class="footer"><span>主机测试只验证代码路径 · 实机还要对照两端日志与实际出图</span><span>08 / 12</span></div>
+</section>
+
+<section class="page" id="logs" tabindex="-1">
+  <div class="eyebrow">历史日志 · 2026-12-24 16:46–16:52 · 卡顿复现时</div>
+  <h2>卡顿发生时，日志实际显示什么</h2>
+  <p>下图选择摄像头端几个约 5 秒统计窗。色条表示<strong>及时获得完整反馈的占比</strong>，不是屏幕实际解码 FPS，也不能将“未及时反馈”逐帧等同于“屏幕没有收到”。</p>
+  <figure class="figure">
+    <figcaption><em>图 6</em>发送端完整反馈从高到低再恢复</figcaption>
+    <div class="timeline"><span>16:47:01</span><div class="bartrack"><i class="bar" style="width:94.5%"></i></div><b>103 / 109</b></div>
+    <div class="timeline"><span>16:50:24</span><div class="bartrack"><i class="bar bad" style="width:3.1%"></i></div><b>1 / 32</b></div>
+    <div class="timeline"><span>16:50:54</span><div class="bartrack"><i class="bar bad" style="width:0%"></i></div><b>0 / 30</b></div>
+    <div class="timeline"><span>16:51:55</span><div class="bartrack"><i class="bar mid" style="width:91.4%"></i></div><b>96 / 105</b></div>
+    <div class="legend">计算方式为 frames − failed。四个窗口并非连续时间切片，中间时段未在这张简图中展开。</div>
+  </figure>
+  <div class="two">
+    <div class="panel blue"><h3>编码还在跑</h3><p>16:50:22 摄像头输出约 24.1 fps、编码约 1304 kbps，控制目标 800 kbps。目标码率不是网络吞吐硬上限。</p></div>
+    <div class="panel orange"><h3>完整反馈大幅下降</h3><p>16:50:54 的 5 秒窗内，30 帧均未及时获得完整反馈；同一时段摄像头仍记录 TCP 心跳 ACK。</p></div>
+  </div>
+  <figure class="figure">
+    <figcaption><em>图 7</em>同一时间段，控制链路和视频链路可出现不同状态</figcaption>
+    <div class="flow">
+      <div class="box good"><strong>TCP 心跳</strong><small>ACK 继续被接受</small></div><span class="arrow">≠</span>
+      <div class="box warn"><strong>UDP 视频帧</strong><small>大量反馈超时</small></div><span class="arrow">→</span>
+      <div class="box warn"><strong>用户画面</strong><small>可能出现空窗与恢复等待</small></div>
+    </div>
+    <p class="small">同会话内未触发 TCP 断联，并不代表图传流畅。</p>
+  </figure>
+  <div class="log">16:50:54  [BBM VIDEO TX] frames=30 failed=30 repaired=0 send_errors=0
+16:50:20  [BBM RSSI] camera local_dbm=-68 cached_dbm=-60 event_age_ms=89973
+16:50:22  [BBM VIDEO] fps=24.1 kbps=1304 cap=800</div>
+  <p class="source">依据：摄像头 COM12 日志第 254、3441、3474、3500、3943、3953、3960、4818 行。串口记录可能将一条固件日志拆成多条 RX 行；本轮没有对应时段的屏幕原始日志，屏幕完整帧与解码表现待下轮同步采集。</p>
+  <div class="footer"><span>“failed”是发送端窗口内反馈未及时闭环</span><span>09 / 12</span></div>
+</section>
+
+<section class="page" id="frames" tabindex="-1">
+  <div class="eyebrow">原因链 · 把硬件影响和软件放大机制接起来</div>
+  <h2>为什么会从“丢一些包”变成“整幅画面停住”</h2>
+  <figure class="figure">
+    <figcaption><em>图 8</em>从无线链路到屏幕画面的因果路径</figcaption>
+    <div class="funnel">
+      <div>匹配网络 / 天线方向 / 距离影响可用链路余量</div><i>↓</i>
+      <div>UDP 视频被切成多个分包，缺包会触发状态查询或补传</div><i>↓</i>
+      <div>发送等待期间新帧继续产生，待发队列可能积压</div><i>↓</i>
+      <div>旧帧超过 150 ms 被丢弃，P 帧参考链需要 I 帧恢复</div><i>↓</i>
+      <div>屏幕没有连续完整帧，用户看到停顿或电量页切换</div>
+    </div>
+  </figure>
+  <div class="graph">
+    <div class="branch"><b>摄像头 v5 的发送策略</b>单帧首次等待和补传后等待各有一次最多 200 ms；超过帧龄的旧帧会被清理。实际等待取决于反馈到达时间。</div>
+    <div class="branch orange"><b>这轮现场日志的版本</b>16:46–16:52 日志来自恢复前的旧测试版，发送预算与 v5 不同。日志证明现场曾有反馈恶化和画面空窗，不能当作 v5 的实测成绩。</div>
+  </div>
+  <figure class="figure">
+    <figcaption><em>图 9</em>编码 fps、完整帧、屏幕 fps 是三层指标</figcaption>
+    <div class="chain">
+      <div>摄像头编码帧率<br><strong>约 24 fps</strong></div>
+      <div>网络交付完整帧<br><strong>随距离和丢包变化</strong></div>
+      <div>屏幕成功解码帧率<br><strong>受组帧与参考链影响</strong></div>
+      <div>用户实际感受<br><strong>连续性与延迟</strong></div>
+    </div>
+  </figure>
+  <div class="callout"><strong>业务解释</strong>视频用一串相互依赖的帧表达画面。某些 P 帧丢失后，需要等待下一张可独立解码的 I 帧。小范围的无线丢包，也可能被放大成肉眼可见的停顿。</div>
+  <div class="footer"><span>配置依据：当前摄像头发送代码与屏幕解码代码</span><span>10 / 12</span></div>
+</section>
+
+<section class="page" id="distance" tabindex="-1">
+  <div class="eyebrow">定位重点 · 不把两个问题混成一个结论</div>
+  <h2>近距离也卡，拉远后更卡，分别怎样解释</h2>
+  <figure class="figure">
+    <figcaption><em>图 10</em>同一现象的两个检查入口</figcaption>
+    <div class="two">
+      <div class="panel blue"><h3>入口 A · 近距离仍卡</h3><p>固定设备、供电和画面内容，观察完整反馈率、stale_drop、I 帧请求、屏幕解码 fps。若强信号时仍频繁停顿，继续查发送等待、码率目标、参考帧和显示节拍。</p></div>
+      <div class="panel orange"><h3>入口 B · 拉远后恶化</h3><p>保持同一固件，记录两端驱动 RSSI、视频完整帧、心跳 RTT 和重传，再对照两套阻抗匹配网络及天线安装。关注相同距离下的稳定性，而非单个 RSSI 点。</p></div>
+    </div>
+  </figure>
+  <figure class="figure">
+    <figcaption><em>图 11</em>日志中还能看到一个码率输入滞后</figcaption>
+    <div class="flow">
+      <div class="box"><strong>驱动实时样本</strong><small>16:50:22 约 −71 dBm</small></div><span class="arrow">↔</span>
+      <div class="box warn"><strong>事件缓存</strong><small>约 −60 dBm，已约 92 秒未更新</small></div><span class="arrow">→</span>
+      <div class="box"><strong>码率控制</strong><small>当时使用事件缓存</small></div>
+    </div>
+    <p class="small">这是旧测试版日志的已观察事实。它提示软件控制输入可能滞后，不能单凭这组数值量化其对卡顿的贡献。</p>
+  </figure>
+  <h3>当前摄像头怎样用 RSSI 限制码率？</h3>
+  <p>在 <code>babyprotocol_client_h264.c</code> 第 354–375 行，搜索 <code>state-&gt;weak_link</code>。假设 Wi-Fi 保持连接，RSSI 从 −70 下降到 −79 dBm，便进入弱信号档。回升到 −76 dBm 时保持该档，直到 ≥ −72 dBm 才退出。这样能减少边界附近的频繁切换。</p>
+  <table>
+    <thead><tr><th>进入弱信号后</th><th>运动画面上限</th><th>静止画面上限</th></tr></thead>
+    <tbody>
+      <tr><td>高于 −84 dBm</td><td>2200 kbps</td><td>450 kbps</td></tr>
+      <tr><td>大于 −88 且 ≤ −84 dBm</td><td>1200 kbps</td><td>450 kbps</td></tr>
+      <tr><td>≤ −88 dBm</td><td>600 kbps</td><td>300 kbps</td></tr>
+    </tbody>
+  </table>
+  <p class="small">这些值限制编码目标。已有目标更低时不会因此调高，实际瞬时码率仍可能波动。判断误断联要查看心跳和关闭原因。</p>
+  <div class="callout orange"><strong>怎样单独评估阻抗匹配的作用？</strong>现场同时优化了天线和软件。若要进一步区分贡献，可固定新版固件，只更换一端的匹配配置，然后交换两端测试。保留每轮的 S11 曲线和双板日志。</div>
+  <div class="footer"><span>近距和远距使用同一套指标，才能比较影响来源</span><span>11 / 12</span></div>
+</section>
+
+<section class="page" id="verify" tabindex="-1">
+  <div class="eyebrow">验证方案 · 先把业务结果量化</div>
+  <h2>怎样证明画面恢复顺畅</h2>
+  <figure class="figure">
+    <figcaption><em>图 12</em>固定测试路线，每轮只改变一个条件</figcaption>
+    <div class="flow">
+      <div class="box"><strong>基线</strong><small>记录双板版本</small></div><span class="arrow">→</span>
+      <div class="box"><strong>近距</strong><small>固定位置与画面</small></div><span class="arrow">→</span>
+      <div class="box warn"><strong>远距</strong><small>固定路线与天线方向</small></div><span class="arrow">→</span>
+      <div class="box good"><strong>硬件 A/B</strong><small>逐端核对匹配网络</small></div>
+    </div>
+  </figure>
+  <table>
+    <thead><tr><th style="width:18%">测试项</th><th style="width:45%">要记录什么</th><th style="width:37%">用来回答什么</th></tr></thead>
+    <tbody>
+      <tr><td>硬件匹配</td><td>两端实物元件值、焊接、天线接头与走线；装机状态下的 S11 / 回波损耗</td><td>匹配与安装是否让链路余量下降</td></tr>
+      <tr><td>无线链路</td><td>双端驱动 RSSI、相同路线的距离与方向、TCP RTT 和重传</td><td>远距离是否更容易出现传输延迟</td></tr>
+      <tr><td>摄像头视频</td><td>编码 fps、实际 kbps、目标码率、完整反馈率、补传、stale_drop、I 帧大小</td><td>是否仍在编码，但帧交付不及时</td></tr>
+      <tr><td>屏幕显示</td><td>完整帧间隔、解码 fps、decode_wait_ms、画面冻结次数与最长时长</td><td>用户看到的卡顿到底减少多少</td></tr>
+    </tbody>
+  </table>
+  <figure class="figure">
+    <figcaption><em>图 13</em>判断结果的三个分支</figcaption>
+    <div class="graph">
+      <div class="branch"><b>近距正常，远距恶化</b>优先对照阻抗匹配、天线装配和链路质量。</div>
+      <div class="branch orange"><b>近距仍卡，远距更严重</b>同时保留硬件和视频发送、反馈、参考帧两条检查线。</div>
+      <div class="branch"><b>两端 RSSI 接近，但画面仍停</b>进一步查视频分包反馈与屏幕完整帧、解码节拍。</div>
+      <div class="branch orange"><b>更换匹配后好转</b>再测同场景重复性，并确认不是天线方向、供电或测试环境同时变化。</div>
+    </div>
+  </figure>
+  <div class="callout"><strong>验收口径</strong>以用户看到的连续画面为准，配合屏幕实际解码 fps、完整帧空窗和冻结时长。心跳持续在线只能证明控制连接仍在，不能代替视频流畅度验收。</div>
+  <h3>复测断联的三个场景</h3>
+  <ol class="steps">
+    <li><b>有人经过或短时遮挡。</b>心跳未超时、Wi-Fi 未掉线且视频很快恢复时，应保持原会话。记录是否跳页或重新配对。</li>
+    <li><b>只停心跳。</b>在测试环境暂停发送心跳，保持套接字打开。观察约 2 秒后的疑似失联、5 秒后的超时和新会话首帧。</li>
+    <li><b>只停视频。</b>保留心跳，暂停视频。检查请求关键帧、重启视频、持续停滞后重建会话的顺序，恢复后确认成功解码。</li>
+  </ol>
+  <p class="source">依据为原图解中的摄像头日志和板照、现场修复反馈及两端源码。原始日志缺少同期屏幕数据，主机测试未覆盖实机射频性能。</p>
+  <div class="footer"><span>JBM640 · 画面卡顿业务解析</span><span>12 / 12</span></div>
+</section>
+</body>
+</html>
