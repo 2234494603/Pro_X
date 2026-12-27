@@ -3,9 +3,9 @@
 
 ## 本地使用
 
-打开 `Pro_X.html`，使用顶部导航切换首页、知识库、学习航线、工程实践和 UI 资源库。“工程实践”直接进入博客卡片。
+打开 `Pro_X.html`，使用顶部导航切换首页、学习航线和 UI 资源库。学习航线里的卡片可打开知识库正文，页脚可打开工程博客目录。
 公共导航和样式分别由 `Interface/pro-x-nav.js` 和 `Interface/pro-x.css` 维护，素材浏览器的专用样式位于 `Interface/ui-resources.css`。
-`LearningPortal.html` 包含 11 张循环切换卡片，对应知识库的 3 条学习路线和 8 篇工程博客，支持滚轮、左右箭头、拖动和方向键。
+`LearningPortal.html` 包含 12 张循环切换卡片，对应知识库的 3 条学习路线和 9 篇工程博客，支持滚轮、左右箭头、拖动和方向键。
 卡片的阅读按钮打开正文，“文档与附件”打开对应项目的全部资料。顶部标签栏可横向滚动，键盘 Home / End 可跳到首尾卡片。
 `KnowledgeBase/index.html` 支持全部模块的全文检索与阅读；`EngineeringProjects/index.html` 提供分类目录与附件下载。
 
@@ -24,6 +24,7 @@
 - 4 MB PSRAM 内存优化：修改指引、配置源码、链接脚本与修改包。
 - [JBM640 画面卡顿与断联优化](KnowledgeBase/index.html?module=project-video-stutter-1) 涵盖天线阻抗匹配、双向心跳源码、超时演示和双板配置步骤。
 - [ARD00084 开机动画开发教程](KnowledgeBase/index.html?module=project-boot-animation-1) 涵盖 MJPEG 解码、480×480 直出、显存共享和仪表无黑屏接管。
+- [ARD00084 渐变水波纹复盘](KnowledgeBase/index.html?module=project-gradient-banding-1) 涵盖 RGB565 色带定位、实机 A/B 日志、带注释的源码和交互复现。
 
 资料保存在 `EngineeringProjects/`，原始 ZIP 位于 `EngineeringProjects/originals/`；各项目内的附件保持原文件内容。
 部分原文引用的 `AVora`、`car_recorder` 等硬件工程源码未包含在原资料包中，需要另外提供对应工程才能跳转查阅。

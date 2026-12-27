@@ -20,7 +20,7 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
         <div class="hero-card">
           <span class="eyebrow">LVGL · 嵌入式知识库</span>
           <h1>从 LVGL 学习到真实工程实践</h1>
-          <p class="lead">查 Designer、学 FreeRTOS，也可以阅读 MCU 渲染、设备重连、摄像头花屏和内存优化的工程复盘。输入关键词，即可检索全部知识模块。</p>
+          <p class="lead">查 Designer、学 FreeRTOS，也可以阅读 MCU 渲染、设备重连、摄像头花屏、渐变色带和内存优化的工程复盘。输入关键词，即可检索全部知识模块。</p>
         </div>
       </section>
 
@@ -41,6 +41,7 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
         <button class="chip" type="button" data-query="SD卡">SD卡</button>
         <button class="chip" type="button" data-query="重连">重连</button>
         <button class="chip" type="button" data-query="花屏">花屏</button>
+        <button class="chip" type="button" data-query="色带">色带</button>
         <button class="chip" type="button" data-query="PSRAM">PSRAM</button>
       </div>
 

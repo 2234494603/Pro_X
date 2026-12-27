@@ -192,7 +192,8 @@ button { color: inherit; }
   transition: transform 760ms var(--ease-spring), opacity 420ms ease, filter 420ms ease;
   will-change: transform;
 }
-.route-card[data-state="active"] { z-index: 3; opacity: 1; transform: translate3d(-50%, 0, 0) rotateY(0deg) scale(1); filter: none; }
+/* Flatten the active card's children so hover tilt keeps its controls hit-testable. */
+.route-card[data-state="active"] { z-index: 3; opacity: 1; transform-style: flat; transform: translate3d(-50%, 0, 0) rotateY(0deg) scale(1); filter: none; }
 .route-card[data-state="inactive"][data-side="after"] { z-index: 1; opacity: .62; transform: translate3d(-7%, 11px, -250px) rotateY(-52deg) scale(.88); filter: saturate(.86) brightness(.9); cursor: pointer; }
 .route-card[data-state="inactive"][data-side="before"] { z-index: 1; opacity: .62; transform: translate3d(-93%, 11px, -250px) rotateY(52deg) scale(.88); filter: saturate(.86) brightness(.9); cursor: pointer; }
 .route-card[data-state="hidden"] { opacity: 0; visibility: hidden; pointer-events: none; transform: translate3d(-50%, 24px, -400px) scale(.8); }

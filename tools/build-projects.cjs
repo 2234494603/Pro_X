@@ -15,7 +15,8 @@ const projects = [
   {slug:'screen-camera-reconnect', title:'屏幕与摄像头重连优化', summary:'从配对、Wi-Fi、TCP 到首帧显示的完整复盘，包含时序图、函数源码及板测记录。', tags:['JBM640','重连','首帧','Wi-Fi','TCP'], accent:'#46D5A5'},
   {slug:'psram-4mb', title:'4 MB PSRAM 内存优化', summary:'HX3508C 等小内存芯片的内存配置指引，附链接脚本、配置头文件、用户配置源码与原始修改包。', tags:['PSRAM','4MB','内存优化','HX3508C'], accent:'#9D8CFF'},
   {slug:'video-stutter', title:'JBM640 画面卡顿与断联优化', summary:'对照两块板的天线阻抗匹配照片，跟着源码看 RSSI 误判如何解决，动手模拟 TCP 心跳超时和视频恢复。', tags:['JBM640','阻抗匹配','RSSI','TCP 心跳','画面卡顿'], accent:'#56C9EA'},
-  {slug:'boot-animation', title:'ARD00084 开机动画开发教程', summary:'从 AVI 与 MJPEG 硬解追到 480×480 Framebuffer，再看动画末帧如何无黑屏交给 LVGL 仪表。', tags:['ARD00084','MJPEG','Framebuffer','LVGL'], accent:'#B49BFA', baseHref:'about:srcdoc'}
+  {slug:'boot-animation', title:'ARD00084 开机动画开发教程', summary:'从 AVI 与 MJPEG 硬解追到 480×480 Framebuffer，再看动画末帧如何无黑屏交给 LVGL 仪表。', tags:['ARD00084','MJPEG','Framebuffer','LVGL'], accent:'#B49BFA', baseHref:'about:srcdoc'},
+  {slug:'gradient-banding', title:'ARD00084 渐变水波纹复盘', summary:'沿原 PNG、RGB565 BIN 和 UI 帧追踪固定色带，查看实机 A/B 日志、带注释的源码和可交互的抖动对照。', tags:['ARD00084','LVGL','RGB565','色带','蓝噪声'], accent:'#BD9DF1', baseHref:'about:srcdoc'}
 ];
 
 const page = (title, body, depth = '../', guidePage = false) => `<!doctype html>

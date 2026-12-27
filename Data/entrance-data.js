@@ -2,9 +2,9 @@
 
 window.LVGL_ENTRANCE_CONTENT = Object.freeze({
   title: 'Pro-X',
-  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—11',
+  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—12',
   statement: '从系统与界面出发，走进真实工程现场。',
-  attribution: '3 条学习路线 · 8 篇工程博客，滚动切换每一段实践',
+  attribution: '3 条学习路线 · 9 篇工程博客，滚动切换每一段实践',
   footer: 'FreeRTOS · LVGL · ENGINEERING NOTES',
   routes: Object.freeze([
     Object.freeze({
@@ -183,6 +183,22 @@ window.LVGL_ENTRANCE_CONTENT = Object.freeze({
       insight: '把每次方案调整和现场证据对应起来，再判断问题出在哪一段。',
       cta: '阅读花屏会议版',
       resourcesHref: './EngineeringProjects/camera-artifacts/index.html'
+    }),
+    Object.freeze({
+      id: 'gradient-banding', order: '12', kind: 'project', tabTitle: '渐变水波纹',
+      kicker: 'ENGINEERING LOG · ARD00084', title: '渐变水波纹复盘',
+      subtitle: '从 RGB565 色带追到屏幕上的圈纹',
+      summary: '对照原 PNG、资源 BIN 和已提交的 UI 帧，跟着带注释的源码判读日志，再用交互控件比较直接截位与蓝噪声抖动。',
+      href: './KnowledgeBase/index.html?module=project-gradient-banding-1',
+      accent: '#BD9DF1',
+      stats: Object.freeze([
+        Object.freeze({ value: '61→14', label: 'UI 同色段 / 像素' }),
+        Object.freeze({ value: '4 种', label: '复现场景' })
+      ]),
+      milestones: Object.freeze(['RGB565 / 色带定位', '采样日志 / 源码', '蓝噪声 / 实机 A/B']),
+      insight: '用同一个屏幕坐标比对资源和提交帧，可以知道色带在哪一步形成。',
+      cta: '阅读渐变水波纹复盘',
+      resourcesHref: './EngineeringProjects/gradient-banding/index.html'
     })
   ])
 });

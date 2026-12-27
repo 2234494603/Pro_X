@@ -101,8 +101,6 @@
     nextIndex = (nextIndex + content.routes.length) % content.routes.length;
     if (nextIndex === activeIndex && source !== 'initial') return;
     activeIndex = nextIndex;
-    document.querySelector('[data-px-page]').dataset.pxPage =
-      content.routes[activeIndex].kind === 'project' ? 'blog' : 'learn';
     cards.forEach((card, index) => {
       const active = index === activeIndex;
       let offset = index - activeIndex;
