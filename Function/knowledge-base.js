@@ -118,10 +118,6 @@
         if (returnFocus?.isConnected && returnFocus !== document.body) returnFocus.focus({ preventScroll: true });
       }
 
-      function goEntrance() {
-        window.location.href = new URL('./LVGL_个人知识库_完整融合版_可独立使用.html', document.baseURI).href;
-      }
-
       function doSearch() {
         const raw = search.value.trim().toLocaleLowerCase('zh-CN');
         if (!raw) {
@@ -137,6 +133,11 @@
         results.classList.add('show');
         results.innerHTML = '<div class="section-title"><h2>搜索结果</h2><span>' + hits.length + ' 个模块匹配</span></div>' +
           (hits.length ? hits.map(module => '<article class="result-card" data-id="' + module.id + '" tabindex="0" role="button" aria-label="打开 ' + module.shortTitle + '"><h3>' + module.shortTitle + '</h3><p>' + module.summary + '</p></article>').join('') : '<article class="result-card"><h3>没有找到</h3><p>换一个更短的关键词试试。</p></article>');
+        const assetSearch = document.createElement('a');
+        assetSearch.href = document.getElementById('uiResourcesLink').href + '#q=' + encodeURIComponent(search.value.trim());
+        assetSearch.className = 'btn soft';
+        assetSearch.textContent = '在 UI 资源库中搜索 ↗';
+        results.querySelector('.section-title').appendChild(assetSearch);
         results.querySelectorAll('[data-id]').forEach(card => card.addEventListener('click', () => openModule(card.dataset.id)));
         results.querySelectorAll('[data-id]').forEach(card => card.addEventListener('keydown', event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openModule(card.dataset.id); }
@@ -181,7 +182,6 @@
         search.value = btn.dataset.query;
         doSearch();
       }));
-      document.getElementById('homeBtn').addEventListener('click', goEntrance);
       document.getElementById('backBtn').addEventListener('click', goHome);
       document.getElementById('downloadBtn').addEventListener('click', downloadCurrent);
       document.getElementById('copyIndexBtn').addEventListener('click', () => {

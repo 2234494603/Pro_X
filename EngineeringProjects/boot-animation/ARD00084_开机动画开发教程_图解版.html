@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ARD00084 开机动画开发教程，图解 MJPEG、Framebuffer、480×480 直出和 LVGL 无黑屏交接。">
+<title>ARD00084 开机动画开发教程 · 图解版</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5fa;--paper:#fff;--ink:#182240;--muted:#4e5c77;--line:#dbe1ed;--purple:#5536ac;--violet:#704fce;--lav:#eee9ff;--mint:#e0f6ef;--teal:#086553;--warn:#854b16;--peach:#fff0e1;--night:#101831;--frame:1360px}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:1.5rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.74 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+a{color:var(--purple);text-underline-offset:.23em;overflow-wrap:anywhere}
+a:hover{color:#372175}
+:focus-visible{outline:3px solid #694ac7;outline-offset:3px}
+button,input{font:inherit}
+code,pre,kbd{font-family:Consolas,"Cascadia Mono",monospace}
+code{font-size:.9em;background:#edf0f9;border-radius:.28em;padding:.09em .27em;overflow-wrap:anywhere}
+pre{overflow:auto;border-radius:.65rem;background:#15203a;color:#e6edff;padding:1rem 1.15rem;line-height:1.6;font-size:.83rem;tab-size:4}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.shell{width:min(calc(100% - 3rem),var(--frame));margin-inline:auto}
+.skip{position:absolute;left:.8rem;top:.7rem;background:white;padding:.45rem .7rem;transform:translateY(-200%);z-index:2}
+.skip:focus{transform:none}
+.hero{background:radial-gradient(ellipse at 80% 23%,#38265f 0%,transparent 53%),linear-gradient(115deg,#0d152c,#1a2247);color:#f4f5ff;border-bottom:4px solid #a58af3;padding:clamp(2.2rem,6vw,5.7rem) 0 clamp(1.8rem,5vw,3.4rem)}
+.hero-layout{display:grid;grid-template-columns:1.6fr minmax(272px,1fr);align-items:center;gap:clamp(1.3rem,5vw,5rem)}
+.kicker{margin:0;color:#cbbff6;letter-spacing:.09em;font-size:.83rem}
+.hero h1{margin:.36rem 0 .75rem;font-size:clamp(2rem,5.35vw,4.4rem);line-height:1.16;letter-spacing:-.032em}
+.hero p:not(.kicker){color:#d9e0f3;margin:.35rem 0;max-width:45rem}
+.hero-metrics{display:flex;flex-wrap:wrap;gap:.8rem clamp(1.15rem,4vw,3rem);margin:1.85rem 0 0}
+.hero-metrics div{display:grid;gap:.2rem}
+.hero-metrics strong{font-size:clamp(1.24rem,3.1vw,2.28rem);line-height:1.12;font-variant-numeric:tabular-nums}
+.hero-metrics div:last-child strong{color:#acf0db}
+.hero-metrics small{color:#d9e0f3}
+.hero-diagram{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.55rem}
+.hero-diagram figcaption{grid-column:1/-1;color:#d9e0f3;font-size:.82rem;text-align:center}
+.dial{aspect-ratio:1;border-radius:50%;display:grid;place-content:center;text-align:center;border:clamp(4px,1vw,9px) double #8e77d4;background:radial-gradient(circle,#29254a,#121831 71%);box-shadow:0 0 0 5px #b5a1fc10,inset 0 0 24px #060a22}
+.dial b{font-size:clamp(.73rem,1.45vw,1.12rem);letter-spacing:.05em}
+.dial small{color:#dad0ff;font-size:.73rem}
+.dial.ui{border-color:#75d8c1;background:radial-gradient(circle,#214553,#121831 71%)}
+.dial.ui small{color:#aff2db}
+.dial-arrow{color:#d0bfff;font-size:1.75rem}
+.layout{display:grid;grid-template-columns:minmax(175px,224px) minmax(0,1fr);gap:clamp(1.05rem,2.4vw,2.6rem);align-items:start;padding-block:2.1rem 4rem}
+.toc{position:sticky;top:1.25rem;max-height:calc(100vh - 2.5rem);overflow:auto;border-left:1px solid #cdd6e8;padding:.35rem .35rem .35rem .85rem;font-size:.84rem}
+.toc b{display:block;color:var(--muted);font-size:.75rem;letter-spacing:.04em;margin:.65rem 0 .22rem}
+.toc a{display:block;color:var(--ink);text-decoration:none;padding:.22rem .48rem;border-radius:.35rem;border-left:3px solid transparent}
+.toc a:hover,.toc a[aria-current]{background:var(--lav);border-left-color:var(--violet);color:#45288f}
+.toc .top-link{margin-top:.7rem;color:var(--purple)}
+main{min-width:0;background:var(--paper);padding:clamp(1.05rem,3.5vw,3.15rem);border:1px solid var(--line);border-radius:1rem}
+section+section{margin-top:3.6rem}
+h2,h3,h4{line-height:1.42}
+h2{margin:0 0 .95rem;padding-bottom:.56rem;border-bottom:2px solid var(--line);font-size:clamp(1.27rem,2.63vw,1.92rem);letter-spacing:-.017em}
+h3{margin:1.65rem 0 .55rem;font-size:1.12rem}
+h4{margin:.12rem 0 .45rem;font-size:.98rem}
+p{margin:.59rem 0}
+li+li{margin-top:.36rem}
+ul,ol{padding-left:1.43rem}
+.intro{border-left:4px solid var(--violet);background:#f4f0ff;padding:.75rem 1rem;border-radius:0 .55rem .55rem 0;margin:0 0 2rem}
+.source{color:var(--muted);font-size:.85rem;line-height:1.65;margin:.9rem 0 0}
+.note{font-size:.86rem;color:var(--muted);margin:.75rem 0 0}
+.diagram{margin:1.16rem 0 1.5rem;border:1px solid var(--line);border-radius:.8rem;background:#f8f9fe;padding:clamp(.75rem,2vw,1.35rem)}
+.diagram figcaption{font-weight:700;margin:0 0 .8rem;font-size:.99rem}
+.diagram figcaption span{display:inline-block;margin-right:.58rem;color:var(--purple);font-size:.74rem;letter-spacing:.04em;border-bottom:1px solid #aa97ed}
+.flow{--cols:4;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.65rem}
+.flow.three{--cols:3}
+.flow.five{--cols:5}
+.flow div{min-width:0;position:relative;background:var(--lav);border:1px solid #dbd1f7;border-top:3px solid #8867df;border-radius:.5rem;padding:.58rem .64rem;line-height:1.42}
+.flow div+div::before{content:"→";position:absolute;left:-.89rem;top:calc(50% - .65rem);color:#6745bd;font-weight:750;z-index:1}
+.flow b,.flow small{display:block;overflow-wrap:anywhere}
+.flow b{font-size:.91rem}
+.flow small{font-size:.76rem;color:var(--muted);margin-top:.26rem}
+.flow .good,.good{background:var(--mint);border-color:#b3dfd1;color:var(--teal)}
+.warn{background:var(--peach);border-color:#eccbaa;color:var(--warn)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.card{min-width:0;background:#fff;border:1px solid var(--line);border-radius:.58rem;padding:.82rem}
+.card p{font-size:.89rem;margin:.3rem 0}
+.scape{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:1.12rem}
+.callout{border-left:4px solid #5eab98;background:#edf8f4;border-radius:0 .5rem .5rem 0;padding:.65rem .85rem;margin:.9rem 0}
+.callout.amber{border-color:#c5925e;background:#fff5e9}
+.table-wrap{overflow:auto;margin:.8rem 0 1.05rem}
+table{width:100%;border-collapse:collapse;font-size:.86rem;line-height:1.58}
+th,td{text-align:left;border-bottom:1px solid var(--line);vertical-align:top;padding:.56rem .67rem}
+th{background:#eef1f9}
+td:first-child{min-width:6em}
+.t-mono td:not(:first-child){font-variant-numeric:tabular-nums}
+.compact th,.compact td{padding:.4rem .52rem}
+details{border:1px solid var(--line);border-radius:.6rem;margin:.75rem 0;padding:.58rem .75rem}
+summary{cursor:pointer;font-weight:650;color:#392777}
+details > :last-child{margin-bottom:.18rem}
+.ticks{display:flex;flex-wrap:wrap;gap:.45rem;list-style:none;padding:0;margin:.6rem 0 0}
+.ticks li{margin:0;background:#edf0fa;border:1px solid #dce3f0;border-radius:.45rem;padding:.27rem .52rem;font-size:.81rem}
+.ticks span{color:var(--purple);font-weight:750}
+.round-frame{margin:auto;width:min(100%,240px);aspect-ratio:1;background:repeating-linear-gradient(45deg,#e4daff 0 7px,#f1ebff 7px 14px);border:1px solid #d2c6f0;display:grid;place-items:center;position:relative}
+.round-frame::before,.round-frame::after{content:"";position:absolute;inset:0;border:2px solid #9475df;border-radius:50%;background:#f8f5ff}
+.round-frame::after{inset:14.65%;border:2px dashed #238772;background:#ddf8ee;border-radius:.24rem}
+.round-frame b{position:relative;z-index:1;color:#075749;text-align:center;line-height:1.4;font-size:.87rem}
+.calc{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem .85rem}
+.calc input{width:7.5rem;background:white;border:1px solid #aab5cb;border-radius:.38rem;color:var(--ink);padding:.24rem .45rem}
+.calc output{font-weight:700;color:var(--teal)}
+.parts{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+.part{padding:.35rem .54rem;border:1px solid #d6c9f4;border-radius:.38rem;background:var(--lav);font-size:.82rem}
+.part.data{background:var(--mint);border-color:#bee4d9}
+.bits{display:flex;min-height:2.4rem;gap:2px;margin:.55rem 0}
+.bits b{display:grid;place-items:center;min-width:2rem;flex:var(--bit);font:.85rem Consolas,monospace;background:var(--color);color:#182540}
+.planes{display:grid;grid-template-columns:2fr 1fr;gap:.35rem}
+.planes b{padding:.52rem .37rem;text-align:center;color:#193a60;font-size:.83rem;background:repeating-linear-gradient(0deg,#dceaff 0 5px,#e9f2ff 5px 10px);border:1px solid #c6d7ec;border-radius:.38rem}
+.planes b:last-child{background:repeating-linear-gradient(90deg,#f0d8f5 0 8px,#dbece2 8px 16px)}
+.still-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.still-grid figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:.58rem;overflow:hidden;background:#101831}
+.still-grid img,.still-grid canvas{width:100%;aspect-ratio:1;display:block;object-fit:contain}
+.still-grid figcaption{color:#eef2ff;font-size:.81rem;margin:0;padding:.55rem .65rem;line-height:1.5}
+.controls{display:flex;flex-wrap:wrap;gap:.42rem;margin:.9rem 0}
+.controls button{cursor:pointer;color:#362466;background:white;border:1px solid #c9b9ed;border-radius:.42rem;padding:.32rem .59rem;font-size:.82rem}
+.controls button[aria-pressed="true"]{background:#5235a7;color:white;border-color:#5235a7}
+.bars{display:grid;gap:.63rem}
+.bar-row{display:grid;grid-template-columns:minmax(9.2rem,1fr) minmax(0,1.5fr) minmax(4.5rem,auto);align-items:center;gap:.6rem;font-size:.83rem}
+.bar-row strong{font-variant-numeric:tabular-nums;text-align:right}
+.bar{height:.76rem;background:#eceffa;border-radius:.28rem;overflow:hidden}
+.bar i{display:block;width:var(--w);height:100%;border-radius:inherit;background:#8c70dd}
+.bar-row.mint .bar i{background:#349886}
+.bar-row.old .bar i{background:#d29557}
+.cut{display:grid;grid-template-columns:minmax(3.8rem,auto) 1fr 1.24fr .8fr;gap:.32rem;align-items:stretch;margin:.45rem 0}
+.cut > *{padding:.42rem .46rem;border-radius:.36rem;overflow-wrap:anywhere;display:grid;align-content:center;font-size:.8rem}
+.cut .clip{background:#ded2fc;color:#372366}
+.cut .black{background:#1e2230;color:#fff}
+.cut .cover{background:#eee7ff;color:#41277f;border:1px dashed #9174d2}
+.cut .ready{background:#d5f2e8;color:#075847}
+.stage-live{padding:.65rem .75rem;border:1px solid #ded6f5;border-radius:.52rem;background:white}
+.stage-live p{font-size:.84rem;margin:.26rem 0}
+.stage-live strong{min-width:3.4rem;display:inline-block;color:var(--purple)}
+.state-table{min-width:34rem}
+.state-table tr.active td{background:#eee7ff}
+.band{display:flex;flex-wrap:wrap;gap:.42rem;margin:.45rem 0 .85rem}
+.band span{font-size:.81rem;border:1px solid #d5c8f5;color:#49318c;background:#f2edff;padding:.27rem .5rem;border-radius:.37rem}
+.band span:last-child{background:var(--mint);border-color:#bde3d7;color:var(--teal)}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:.36rem .95rem;padding:.25rem 0}
+.qa label{display:flex;gap:.43rem;align-items:baseline;font-size:.86rem}
+.qa input{accent-color:#6848ba}
+footer{border-top:1px solid var(--line);margin-top:2.6rem;padding-top:.85rem;color:var(--muted);font-size:.85rem}
+@media(max-width:1080px){.flow.five{--cols:3}.flow.five div:nth-child(4)::before{display:none}}
+@media(max-width:880px){.layout{grid-template-columns:1fr;padding-top:.8rem;gap:.75rem}.toc{position:static;max-height:none;border-left:none;padding:.3rem 0}.toc a,.toc b{display:inline-block}.toc b{margin-right:.4rem}.toc div{margin:.15rem 0}.hero-layout{gap:.95rem}}
+@media(max-width:570px){.shell{width:calc(100% - 1.15rem)}.hero-layout,.scape,.split,.qa{grid-template-columns:1fr}.hero-diagram{width:min(100%,335px)}.flow,.flow.three,.flow.five{--cols:1;gap:.8rem}.flow div+div::before,.flow.five div:nth-child(4)::before{display:block;content:"↓";top:-.95rem;left:.5rem}.bar-row{grid-template-columns:minmax(6.2rem,1fr) minmax(0,1fr) minmax(4rem,auto);gap:.35rem}.cut > *{font-size:.72rem;padding:.35rem .26rem}.cut{grid-template-columns:minmax(2.2rem,auto) 1fr 1fr .78fr}.still-grid{gap:.35rem}section+section{margin-top:2.65rem}}
+@media print{body{background:white;font-size:10pt}.shell{width:100%}.hero{padding:.25rem 0 .75rem;background:#fff;color:var(--ink);border-width:1px}.hero h1{font-size:23pt}.hero p,.hero p:not(.kicker),.hero-metrics small,.hero-metrics div:last-child strong{color:var(--ink)}.hero-diagram,.toc,.controls,.skip{display:none}.hero-layout,.layout{display:block;padding:0}.hero-metrics{margin:.75rem 0}.hero-metrics strong{font-size:15pt}main{border:0;padding:0}figure,tr,pre{break-inside:avoid;print-color-adjust:exact}h2,h3{break-after:avoid}section+section{margin-top:1.5rem}thead{display:table-header-group}}
+</style>
+</head>
+<body id="top">
+<a href="#content" class="skip">跳到正文</a>
+<header class="hero"><div class="shell hero-layout">
+<div><p class="kicker">ARD00084_Cold · HX360x · 开机显示工程笔记</p><h1>开机动画开发教程</h1>
+<p>从客户 AVI 素材追到 JPEG 解码、Framebuffer 和 LCD，再沿着源码看清开机动画怎样把屏幕交给 LVGL 仪表。</p>
+<div class="hero-metrics"><div><strong>480×480</strong><small>开机解码与面板输出</small></div><div><strong>69 帧 · 30 fps</strong><small>当前包内 MJPEG 样片</small></div><div><strong>黑屏已消除</strong><small>末帧持续显示到仪表接管</small></div></div></div>
+<figure class="hero-diagram"><div class="dial"><b>动画末帧</b><small>NV21</small></div><span class="dial-arrow" aria-hidden="true">→</span><div class="dial ui"><b>仪表首帧</b><small>LVGL</small></div><figcaption>屏幕在切换期间保持有画面</figcaption></figure>
+</div></header>
+<div class="shell layout"><nav class="toc" aria-label="教程目录">
+<div><b>启动路径</b><a href="#startup">一、启动与显示链路</a><a href="#source">二、源码和函数索引</a></div>
+<div><b>屏幕与画质</b><a href="#screen">三、面板、DPI 与 PPI</a><a href="#avi">四、AVI 与 MJPEG</a><a href="#pixels">五、位深和像素格式</a><a href="#quality">六、480→160→480</a></div>
+<div><b>内存与切换</b><a href="#framebuffer">七、Framebuffer 生命周期</a><a href="#memory">八、显存账单和故障</a><a href="#handoff">九、无黑屏交接</a><a href="#perf">十、开机耗时和优化</a></div>
+<div><b>交付与验收</b><a href="#delivery">十一、转码与打包</a><a href="#verify">十二、上板排查与验收</a></div>
+<a class="top-link" href="#top">回到顶部 ↑</a></nav>
+<main id="content">
+<aside class="intro">源码基线 <code>ce6ce4d</code>。本文用当前源码解释共享帧池，用 2026-12-26 的分阶段串口日志复盘旧故障，并以实机反馈确认黑屏消失。图中的耗时示例标明对应版本。</aside>
+<section id="startup">
+<h2>一、从 main.c 到 LCD，开机动画怎么显示</h2>
+<p>顺着 <code>main()</code> 进入 <code>lvgl_demo_main()</code>。它先完成板级初始化，再读取资源。开机动画和仪表使用同一套已经启动的显示控制器，中间通过帧事件交接。</p>
+<figure class="diagram"><figcaption><span>图 01</span>启动调用链</figcaption>
+<div class="flow">
+<div><b>应用进入</b><small>main → lvgl_demo_main → board_init</small></div>
+<div><b>配置显示</b><small>user_lcd_init → user_disp_conf → DISP_SET_CONFIG</small></div>
+<div><b>播放开机 AVI</b><small>借用 UI 帧 → user_avlib_boot_video_play → 末帧保持</small></div>
+<div class="good"><b>启动仪表</b><small>user_lvgl_init → lv_port_disp_init → 仪表首帧</small></div>
+</div>
+<p class="note"><code>user_disp_conf()</code> 先执行 <code>user_disp_configure()</code>，配置正常显示并开启 LCDC 输出，再按条件调用 <code>user_disp_boot_video_prepare()</code>。原生开机路径要求 RGB、480×480，以及视频和 UI 均为 0° 扫描。</p>
+</figure>
+<figure class="diagram"><figcaption><span>图 02</span>每一帧数据怎么走</figcaption>
+<div class="flow five">
+<div><b>固件资源区</b><small>RES0 → /fccfs/RES0/001.avi</small></div>
+<div><b>读取 AVI</b><small>定位 MJPEG 流，取一帧 JPEG</small></div>
+<div><b>硬解 JPEG</b><small>硬件把像素写入空闲 NV21 帧</small></div>
+<div><b>提交 Framebuffer</b><small>DISP_LAYER_ADD_FB → 显示队列</small></div>
+<div class="good"><b>面板出画面</b><small>显示控制器通过 DMA 扫描 → LCD</small></div>
+</div></figure>
+<ol>
+<li><code>main.c</code> 用 <code>R_ID_FILE_AVI_BOOT_ANIMATION_LOGO</code> 生成路径，调用 <code>user_avlib_boot_video_play()</code>。当前最终 ID 是 <strong>1</strong>，所以路径是 <code>/fccfs/RES0/001.avi</code>。</li>
+<li><code>boot_avi_display_frame()</code> 取得空闲帧、检查几何和像素格式，通过 <code>av_frame_ref_from_disp_fb()</code> 把输出绑定到该帧，然后调用 <code>avcodec_send_packet()</code> 和 <code>avcodec_receive_frame()</code>。只有解码成功才提交显示。</li>
+<li>播放函数先发面板显示开启指令，提交首帧后等待 <code>DISP_EVT_VIDEO_FRAME_DONE</code>，确认它确实被扫描，再用 <code>user_bl_set_brightness()</code> 点亮背光。播放返回后，<code>main.c</code> 继续调用 <code>user_disp_finish_boot_video()</code>，随后启动仪表。</li>
+</ol>
+<figure class="diagram"><figcaption><span>图 03</span>板上记录的时间点</figcaption>
+<div class="band"><span>[48] 播放启动阶段</span><span>[817] 首帧诊断</span><span>[3117] 69 帧提交完成</span><span>[3165] 旧版交接返回</span><span>[3953] 仪表首帧</span></div>
+<p class="note">以上是 15:01 的旧版串口 tick。首帧日志在扫描确认和背光设置之后。<code>boot_elapsed=3070ms</code> 从播放函数进入计时，包含首帧准备等时间。<code>dashboard first scanout=722ms from UI init</code> 从 <code>user_lvgl_init()</code> 起算。两者的起点不同，测开机到可见画面时还需要上电或复位时间基准。</p>
+</figure>
+<p class="source"><a href="#src-main">main.c</a> · <a href="#src-display">显示驱动</a> · <a href="#src-video">播放模块</a> · <a href="#evidence">15:01 串口记录</a></p>
+</section>
+
+<section id="source">
+<h2>二、文件、函数与日志索引</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">位置</th><th scope="col">函数或配置</th><th scope="col">核对点</th></tr></thead><tbody>
+<tr id="src-main"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/main.c">main.c</a><br><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_board/user_board.c">user_board.c</a></td><td><code>lvgl_demo_main()</code> 约 95 行，<code>main()</code> 222 行。<code>board_init()</code> 366 行。</td><td><code>enter lvgl_demo_main</code>，看板级初始化后进入了哪一条开机分支。</td></tr>
+<tr id="src-display"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/AVora/packages/hongxin/hxcore/drivers/display/user_lcd.c">user_lcd.c</a><br><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/AVora/packages/hongxin/hxcore/drivers/display/user_display.c">user_display.c</a></td><td><code>user_lcd_init()</code> 658 行，<code>user_disp_conf()</code> 289 行。</td><td>面板名、配置尺寸。失败看 <code>disp set config</code> 或 <code>native boot video unavailable</code>。</td></tr>
+<tr id="src-video"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_avlib/user_boot_video.c">user_boot_video.c</a></td><td><code>boot_avi_open_video()</code> 298 行，<code>boot_avi_next_frame()</code> 328 行，<code>boot_avi_display_frame()</code> 458 行，<code>user_avlib_boot_video_play()</code> 556 行。</td><td><code>diag AVI MJPEG</code>、<code>diag JPEG</code>、<code>diag decoded</code>、<code>diag boot first backlight</code>。</td></tr>
+<tr id="src-pipeline"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_display/user_display_pipeline.c">user_display_pipeline.c</a></td><td><code>user_display_wants_boot_video()</code>、<code>user_display_prepare_config()</code>、<code>video_fb_precess()</code>。</td><td><code>meter video source</code> 对应普通视频层。标记为启动视频的帧绕过 CV 前处理。</td></tr>
+<tr id="src-pool"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_display/user_display_boot.c">user_display_boot.c</a></td><td><code>user_disp_boot_video_prepare()</code> 155 行，<code>user_disp_finish_boot_video()</code> 304 行，<code>user_disp_boot_take_ui_frames()</code> 362 行，<code>user_disp_boot_release_cover()</code> 387 行。</td><td><code>shared UI pool</code> → <code>holding last frame</code> → <code>retired after first dashboard frame</code>。</td></tr>
+<tr id="src-lvgl"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_gui/user_lvgl.c">user_lvgl.c</a><br><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/AVora/packages/third_party/lvgl_v8/lv_drivers/lv_port_disp.c">lv_port_disp.c</a></td><td><code>user_lvgl_init()</code> 335 行，<code>lv_port_disp_init()</code> 1650 行，<code>disp_flush()</code> 1304 行，<code>disp_wait()</code> 1389 行，首帧事件 1414 行附近。</td><td><code>dashboard first scanout</code> 与 <code>DISP_EVT_UI_FRAME_DONE</code>。</td></tr>
+<tr id="src-config"><td><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_common/common_msg.h">common_msg.h</a><br><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/include/app_config_default.h">app_config_default.h</a></td><td><code>FUN_LOGO_EN</code>、<code>FUN_LOGO_USE_TYPE</code>、<code>BOOT_LOGO_ONLY</code>、<code>BOOT_VIDEO_DIAG_ENABLE</code>。</td><td>当前选择类型 1，启动仪表，默认启用诊断。JPEG、模拟器 GIF、静态 LVGL 图对应类型 0、2、3。</td></tr>
+</tbody></table></div>
+<p class="note">文件名可打开本机工程中的源码。行号按本文源码基线给出，更新工程后可直接搜索函数名。</p>
+</section>
+
+<section id="screen">
+<h2>三、480×480、面板物理参数与 DPI</h2>
+<p>480×480 表示显示画布每行、每列各有 480 个像素。源码标注这块面板为 <code>QV040Z6U-T80</code>，板上识别为 <code>RGB_ST7701S_BOE_395IPS</code>。使用 <strong>RGB666 像素数据</strong>、9-bit SPI 命令通道、24 MHz PCLK、0° 扫描。</p>
+<figure class="diagram"><figcaption><span>图 04</span>圆形可视区域与方形素材画布</figcaption><div class="scape">
+<div class="round-frame" role="img" aria-label="480×480 的方形画布内切圆，绿色方框是圆内可放文字的示意区域"><b>关键文字与 Logo<br>可放在圆内安全区</b></div>
+<div><p>假设可视圆直径覆盖 480 像素，中心内接方形边长为 <strong>480 ÷ √2 ≈ 339 像素</strong>。可将标题和 Logo 先放进中心约 339×339，再按实机面罩、边框与装配公差留出余量。</p><p class="note">横屏或竖屏素材可以等比例缩放后补边，也可以居中裁切。补边保留内容，居中裁切适合原素材主体已集中在中央的情况。</p></div>
+</div></figure>
+<h3>PPI 由实物尺寸决定</h3>
+<p><strong>PPI</strong> 是每英寸有效像素数。对于圆屏，用水平方向的有效像素数除以有效可视直径的英寸值。<strong>DPI</strong> 通常描述输出设备每英寸的点数。转换工具上的 DPI 经常对应 JPEG 中的密度标记。把标记改成 <code>172</code>，同一份 480×480 画面仍只有 230,400 个像素。板上开机解码检查 JPEG SOF0 的像素宽高。</p>
+<figure class="diagram"><figcaption><span>计算</span>用有效可视直径计算物理 PPI</figcaption>
+<div class="calc"><label for="diameter">有效可视直径</label><input id="diameter" type="number" min="1" max="999" step="any" inputmode="decimal" placeholder="输入 mm"><span>mm</span><output id="density" for="diameter" aria-live="polite">480 × 25.4 ÷ 直径（mm）</output></div>
+<p class="note">例如直径 70.9 mm 时约为 172 PPI，该值仅展示换算方法。当前本地源码和串口资料给出了像素与时序参数，面板实际有效直径需用量测或规格书确认。</p></figure>
+<h3>24 MHz、面板刷新率和视频帧率</h3>
+<div class="table-wrap"><table class="compact"><thead><tr><th scope="col">量</th><th scope="col">本项目怎么读</th></tr></thead><tbody>
+<tr><td>像素时钟 PCLK</td><td>配置 24 MHz。按有效区加同步脉冲和前后肩估算，行总周期 480+4+40+30=554，帧总行数 480+3+150+120=753。24 MHz ÷ 554 ÷ 753 ≈ <strong>57.5 Hz</strong>。这是按配置估计的名义值，实机可测 VSYNC。</td></tr>
+<tr><td>视频帧率</td><td>15 fps 的素材每帧约 66.7 ms，30 fps 约 33.3 ms。面板按自己的节奏扫当前帧，直到队列中有可替换的画面。</td></tr>
+<tr><td>背光与颜色</td><td><code>user_bl_set_brightness()</code> 控制背光。在首帧已扫描后点亮，避免先看到亮起的黑屏。驱动的亮度、对比度、饱和度、Gamma 配置另外影响显示观感。</td></tr>
+</tbody></table></div>
+<p class="source"><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/AVora/packages/hongxin/hx_lcd/lcd_rgb_st7701s_boe_395ips.c">面板驱动与时序配置</a> · <a href="#evidence">15:01 面板诊断</a></p>
+</section>
+
+<section id="avi">
+<h2>四、AVI、MJPEG 和转换工具怎么选</h2>
+<p><strong>AVI 是容器，MJPEG 是视频编码。</strong> AVI 中可以有不同的视频流或音频流。MJPEG 把每帧单独压成 JPEG，这条固件路径可以从容器取出 JPEG 后直接交给硬件解码器。</p>
+<figure class="diagram"><figcaption><span>图 05</span>播放器在 AVI 里找什么</figcaption>
+<div class="parts"><span class="part">RIFF / AVI</span><span aria-hidden="true">→</span><span class="part">hdrl · avih · strl</span><span aria-hidden="true">→</span><span class="part data">movi · 00dc · 00dc · …</span><span class="part">可能存在的 idx1</span></div>
+<p class="note"><code>strh</code> 描述流类型、处理器与 <code>dwScale/dwRate</code>。<code>strf</code> 提供格式字段。以视频流 0 为例，<code>00dc</code> 是它的视频块。音频流 1 常见块名是 <code>01wb</code>。</p>
+</figure>
+<ol>
+<li><code>boot_avi_open_video()</code> 校验 <code>RIFF AVI</code>，定位 <code>hdrl</code>。<code>boot_avi_stream()</code> 查找 <code>vids</code>，检查 handler 或 compression 是否为 <code>MJPG</code>、<code>mjpg</code>、<code>JPEG</code> 或 <code>dmb1</code>，并记下流编号。</li>
+<li>帧周期优先从流头 <code>1,000,000 × scale ÷ rate</code> 得出，缺少有效时基时读取 <code>avih</code> 的微秒/帧。<code>boot_avi_next_frame()</code> 顺读 <code>movi</code>，按流号筛 <code>dc/db</code> 视频块。代码支持遍历 <code>rec </code> 列表和后续 <code>AVIX</code>，不依赖索引来做这次顺播。</li>
+<li><code>boot_avi_load_frame()</code> 检查帧大小和 JPEG SOI，准备 DMA 读缓冲。<code>boot_avi_is_native_jpeg()</code> 再检查 <code>SOF0</code> 宽高必须为 480×480。每帧 JPEG 有 <strong>128 KiB</strong> 上限，硬件会继续校验 JPEG 本身。</li>
+</ol>
+<div class="callout"><strong>客户可以交无音轨素材。</strong> 这条启动播放器只取匹配的 JPEG 视频块。有音轨时跳过音频数据，无音轨时仍能沿同一条路径取视频。包里的现有样片已核验只有视频流。独立 WAV 开机音效由 <code>FUN_POWERON_MUSIC_EN</code> 管控，当前为 0。</div>
+<details open><summary>转换器选项对照</summary>
+<div class="table-wrap"><table class="compact"><thead><tr><th scope="col">菜单原名</th><th scope="col">含义和选择</th></tr></thead><tbody>
+<tr><td>MJPEG4（Divx）</td><td>名称容易与 MJPEG 混淆。DivX 选项通常对应 MPEG-4 Part 2，导出后查编码和 FourCC。</td></tr>
+<tr><td>MJPEG4（xvid）</td><td>Xvid 选项通常也对应 MPEG-4 Part 2。按导出识别结果判断。</td></tr>
+<tr><td>MPEG4(Xvid)</td><td>MPEG-4 Part 2 / Xvid，常见 FourCC 为 XVID。</td></tr>
+<tr><td>AVC(H264)</td><td>H.264 / AVC，需要相应视频解码路径。</td></tr>
+<tr><td>HEVC(H265)</td><td>H.265 / HEVC，需要相应视频解码路径。</td></tr>
+<tr><td>MSMPEG4V2</td><td>微软 MPEG-4 v2 编码。</td></tr>
+<tr><td>MSMPEG4V3</td><td>微软 MPEG-4 v3 编码。</td></tr>
+<tr><td>WMV2</td><td>Windows Media Video 8 编码。</td></tr>
+<tr><td>FLV1</td><td>Sorenson Spark / FLV1 视频编码。</td></tr>
+<tr><td>MPEG2</td><td>MPEG-2 Video 编码。</td></tr>
+<tr><td><strong>MJPEG</strong></td><td><strong>本项目开机动画使用此项</strong>，容器选 AVI，核验 <code>mjpeg</code> 与 <code>MJPG</code>。</td></tr>
+<tr><td>Copy</td><td>复制原始码流。原码流已满足 MJPEG、480×480 等要求时可用于换容器。改变分辨率和帧编码需要重新编码。</td></tr>
+</tbody></table></div></details>
+<p class="source"><a href="#src-video">AVI 解析和解码入口</a> · <a href="#delivery">交付核验命令</a></p>
+</section>
+
+<section id="pixels">
+<h2>五、位深、NV21 和 ARGB8565</h2>
+<p>这条路径依次经历 <strong>JPEG 分量精度 → NV21 解码存储 → 显示混合 → RGB666 面板接口</strong>。仪表通过另一条 ARGB8565 UI 图层进入显示混合。把每一段的位宽分开，才能正确计算内存和分析偏色。</p>
+<figure class="diagram"><figcaption><span>图 06</span>同样是 480×480，各块数据怎么存</figcaption>
+<div class="split"><div class="card"><h4>NV21 · 开机视频解码帧</h4><div class="planes"><b>Y 平面<br>230,400 B</b><b>VU 交错<br>115,200 B</b></div><p>8 位 Y，2×2 像素共用一组 V、U。紧凑排列是 1.5 B/像素，总计 <strong>345,600 B</strong>。</p></div>
+<div class="card"><h4>ARGB8565 · 仪表 UI 帧</h4><div class="bits"><b style="--bit:8;--color:#ded4fb">A8</b><b style="--bit:5;--color:#ffd9d9">R5</b><b style="--bit:6;--color:#d8f1df">G6</b><b style="--bit:5;--color:#dbe7ff">B5</b></div><p>RGB565 的 16 位颜色外加 8 位透明度。合计 3 B/像素，总计 <strong>691,200 B</strong>。</p></div></div>
+</figure>
+<p>当前 MJPEG 样片报告 <code>bits_per_raw_sample=8</code> 和 <code>yuv420p</code>，首帧串口也报告 JPEG <code>bits=8</code>、<code>Y_sampling=2x2</code>。JPEG 的 8 位是分量精度，RGB565 的 16 位是 RGB 一个像素的打包宽度。<code>yuv420p</code> 是 FFmpeg 解码描述，板端实际写 NV21，布局由硬件解码目标决定。</p>
+<p><strong>Stride</strong> 表示两行在内存中的字节距离。用 <code>stride_y × 高 + stride_vu × 高/2</code> 估算 NV21 占用，再计入驱动对齐。当前原生路径曾记录 <code>stride=480/480</code>。若颜色互换，先看 UV 顺序、RGB/BGR 和颜色转换。若出现斜纹、错行，再查 stride 和两平面的起始地址。</p>
+<p class="source"><a href="#src-pool">共享帧参数校验</a> · <a href="#evidence">JPEG 和 NV21 串口字段</a></p>
+</section>
+
+<section id="quality">
+<h2>六、旧版为什么糊，480×480 直出保住了什么</h2>
+<figure class="diagram"><figcaption><span>图 07</span>同一个 480×480 素材的两条显示路径</figcaption>
+<div class="flow three"><div><b>原 AVI</b><small>480×480，230,400 px</small></div><div class="warn"><b>历史解码目标</b><small>160×160，25,600 px</small></div><div class="warn"><b>拉满 LCD</b><small>480×480，放大三倍</small></div></div>
+<div class="flow three" style="margin-top:.65rem"><div><b>原 AVI</b><small>480×480，230,400 px</small></div><div class="good"><b>原生解码目标</b><small>480×480 NV21</small></div><div class="good"><b>原生扫描</b><small>480×480，全尺寸画面</small></div></div>
+</figure>
+<p>旧链路每边缩到 1/3，中间帧只有原像素数的 <strong>1/9</strong>。细线、小字和边缘在此阶段被平均掉，放大只能把已有像素铺满屏幕。提高素材压缩质量或修改 DPI 元数据，都无法经过这一段还原原始细节。</p>
+<figure class="diagram"><figcaption><span>图 08</span>用包内同一帧复现分辨率损失</figcaption>
+<div class="still-grid"><figure><img id="jpeg-still" width="480" height="480" src="data:image/webp;base64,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" alt="开机 AVI 在约 1.67 秒处提取的原始画面"><figcaption>包内 AVI 的 480×480 参考帧</figcaption></figure>
+<figure><img id="compare-still" width="480" height="480" src="data:image/webp;base64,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" alt="同一帧经降为 160×160 再放回 480×480 的效果"><canvas id="resampled" width="480" height="480" role="img" aria-label="同一素材的分辨率模拟" hidden></canvas><figcaption id="resample-caption">同帧模拟 · 160×160 → 480×480</figcaption></figure></div>
+<div class="controls" aria-label="比较解码尺寸"><button type="button" data-size="160" aria-pressed="true">模拟 160×160</button><button type="button" data-size="320" aria-pressed="false">模拟 320×320</button><button type="button" data-size="480" aria-pressed="false">对照 480×480</button></div>
+<p class="note">左图取自项目 AVI。右图是同一帧的缩放示意，可切换中间分辨率，看细边缘如何变化。板端滤波、触发时序和面板自然观感以实机为准。</p>
+</figure>
+<div class="table-wrap"><table class="compact"><thead><tr><th scope="col">看的尺寸</th><th scope="col">日志字段</th><th scope="col">当前开机路径目标</th></tr></thead><tbody>
+<tr><td>素材编码尺寸</td><td><code>diag JPEG=</code></td><td>480×480</td></tr><tr><td>解码输出尺寸</td><td><code>diag decoded=</code></td><td>480×480 NV21</td></tr><tr><td>视频层可用源区域</td><td><code>diag framebuffer crop=</code></td><td>480×480</td></tr><tr><td>显示区域和面板尺寸</td><td><code>dst=</code>、<code>diag LCD</code></td><td>480×480</td></tr>
+</tbody></table></div>
+<p>普通 SDK 视频池仍会打印 <code>meter video source: 320x320 -&gt; 160x160</code>。开机帧借用的是 UI 帧的存储，通过另建的 480×480 NV21 描述符提交。判断开机清晰度应读开机模块自己的 <code>diag decoded</code> 和 <code>crop/dst</code>。</p>
+<p class="source"><a href="#src-video">原生 JPEG 与帧几何检查</a> · <a href="#src-pipeline">普通视频层尺寸配置</a> · <a href="#evidence">14:12 及 15:01 串口对照</a></p>
+</section>
+<section id="framebuffer">
+<h2>七、Framebuffer 的生命周期</h2>
+<p>Framebuffer 有两部分。<strong>像素内存</strong>放每一行的数据，<strong>帧描述符</strong>记录地址、几何、格式和状态。显示层队列接收描述符，显示控制器读取它指向的像素内存。同一块物理内存可以按先后阶段换一种解释方式，只要上一个使用者已经退出。</p>
+<figure class="diagram"><figcaption><span>图 09</span>一帧从空闲到归还</figcaption><div class="flow five">
+<div><b>可写</b><small>检查帧状态，取得空闲帧</small></div>
+<div><b>解码中</b><small>JPEG 硬件写 NV21</small></div>
+<div><b>已提交</b><small>SDK 队列持有描述符</small></div>
+<div><b>正在显示</b><small>LCDC / DMA 扫描像素</small></div>
+<div class="good"><b>已退役</b><small>被替换，SDK 恢复帧状态</small></div>
+</div></figure>
+<p><code>DISP_LAYER_ADD_FB</code> 返回成功代表提交接口返回。<code>DISP_EVT_VIDEO_FRAME_DONE</code> 能确认某帧已经扫描过。它仍可作为当前帧被重复扫描。到显示队列用新描述符替换它、状态确认为 <code>DISP_FB_STA_FREE</code>，覆盖的内存才可重用。</p>
+<p>单块内存被边读边写会出现撕裂或局部旧图。双缓冲让一块用于扫描、另一块用于写入。LVGL 的 <code>lv_disp_flush_ready()</code> 还关系到下一次绘制和脏区同步能否继续，所以共享场景下要推迟到旧视频帧真正退役后。CPU 写过的数据在送显示 DMA 前还要按端口代码写回缓存。</p>
+<p class="source"><a href="#src-pool">视频帧借用和退役</a> · <a href="#src-lvgl">LVGL flush 与 wait 回调</a></p>
+</section>
+
+<section id="memory">
+<h2>八、算显存账，看懂 -116 和 -12</h2>
+<figure class="diagram"><figcaption><span>图 10</span>像素数据占用，以 1,350 KiB 为满刻度</figcaption><div class="bars">
+<div class="bar-row"><span>160×160 NV21 × 3</span><div class="bar" aria-hidden="true"><i style="--w:8.33%"></i></div><strong>112.5 KiB</strong></div>
+<div class="bar-row old"><span>480×480 NV21 × 3</span><div class="bar" aria-hidden="true"><i style="--w:75%"></i></div><strong>1,012.5 KiB</strong></div>
+<div class="bar-row mint"><span>480×480 ARGB8565 × 2</span><div class="bar" aria-hidden="true"><i style="--w:100%"></i></div><strong>1,350 KiB</strong></div>
+</div><p class="note">按紧凑行估算。实际还要考虑对齐、描述符、JPEG 包、解码工作区、堆分配等。普通 160×160 池改成三块 480×480，像素存储单项就要多 <strong>900 KiB</strong>。</p></figure>
+<p><code>user_disp_boot_video_prepare()</code> 从已经分配的 ARGB8565 池借两块。每块共有 691,200 B，用其中对齐后的区域作为一个 345,600 B 的 NV21 帧。函数同时检查 UI 帧宽高、格式、缓冲大小和 64 字节对齐。开机使用独立的 NV21 描述符，但复用 UI 像素内存，因而省去单独的全屏视频帧池。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">现场阶段</th><th scope="col">观察到的日志</th><th scope="col">定位结果</th></tr></thead><tbody>
+<tr><td>14:33 · 原生视频能播，仪表没起</td><td><code>submitted=69</code> 后 <code>handoff=212ms status=-116</code></td><td>失败发生在开机帧池交接阶段，日志符合该版本的交接等待超时。调试从旧帧是否停止被硬件引用查起。</td></tr>
+<tr><td>14:46 · 排空后重新配置失败</td><td><code>boot video layer drained</code>，普通视频帧已创建，随后 <code>disp framebuffer init err</code>、<code>status=-12</code></td><td>失败点已推进到 SDK 配置时的帧缓冲初始化，返回内存分配类错误。仅凭这段日志不能区分空闲总量不足、最大连续块不足和旧资源额外占用。</td></tr>
+<tr><td>15:01 · 池交接成功，仍有黑屏</td><td><code>handoff=47ms status=0</code>，<code>dashboard first scanout=722ms from UI init</code></td><td>仪表已经启动。视频层被提前关闭，而仪表 UI 首帧尚未出现，形成肉眼可见空档。</td></tr>
+<tr><td>当前 · 同一个显示配置</td><td>源码中的 <code>shared UI pool</code>、<code>holding last frame</code>、<code>retired after first dashboard frame</code></td><td>在帧队列内交接像素存储，不需要播完再重置显示和重建 UI 帧池。上板已反馈无黑屏。</td></tr>
+</tbody></table></div>
+<h3>仪表底图预算是另一笔账</h3>
+<p>历史日志中 <code>free=214928 request=152966 reserve=81920</code>。门槛为 <strong>234,886 B</strong>，比实际可用多 <strong>19,958 B</strong>，所以跳过可选的 opaque base 合成缓存，保留原始仪表图层。其直接影响是仪表重绘开销。开机动画模糊的直接证据是 160×160 的解码输出。减少视频帧率可能降低每秒解码与带宽压力，固定帧池账单仍由尺寸、格式和缓冲数量决定。</p>
+<p class="source"><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/source/user_gui/demo/custom/meter_static_cache.c">heap_has_room() 与 BASE_HEAP_RESERVE</a> · <a href="#evidence">现场日志</a></p>
+</section>
+
+<section id="handoff">
+<h2>九、为什么保留末帧就能消掉黑屏</h2>
+<figure class="diagram"><figcaption><span>图 11</span>用户看到的画面，按事件对齐</figcaption>
+<div class="cut"><b>旧版</b><span class="clip">开机动画</span><span class="black">关闭视频层，等仪表首帧<br>约 0.8 秒黑屏</span><span class="ready">仪表</span></div>
+<div class="cut"><b>当前</b><span class="clip">开机动画</span><span class="cover">末帧继续扫描<br>仪表在另一块缓冲绘制</span><span class="ready">仪表</span></div>
+<p class="note">条块用于对照事件。旧版 15:01 记录中，从播放完成的 [3117] 到仪表首帧的 [3953] 相差约 836 ms，其中包含交接和 UI 初始化。当前实机已确认没有可见黑屏，仪表准备期间仍可能看到动画末帧短暂停留。</p>
+</figure>
+<figure class="diagram"><figcaption><span>图 12</span>A / B 两块缓冲的所有权</figcaption>
+<div class="controls" aria-label="选择交接阶段"><button type="button" data-stage="0" aria-pressed="true">1. 播放结束</button><button type="button" data-stage="1" aria-pressed="false">2. 仪表开始绘制</button><button type="button" data-stage="2" aria-pressed="false">3. 仪表首帧上屏</button><button type="button" data-stage="3" aria-pressed="false">4. 视频帧退役</button></div>
+<div id="stage-detail" class="stage-live" aria-live="polite"><p><strong>屏幕</strong><span>继续扫描动画末帧。</span></p><p><strong>代码</strong><span>user_disp_finish_boot_video() 确认末帧已扫描、另一块帧空闲。</span></p></div>
+<div class="table-wrap"><table class="state-table compact"><thead><tr><th scope="col">阶段</th><th scope="col">缓冲 A（末帧所在）</th><th scope="col">缓冲 B</th><th scope="col">屏幕</th></tr></thead><tbody>
+<tr data-state="0" class="active"><td>播放结束</td><td>NV21 末帧，DMA 读</td><td>空闲</td><td>动画末帧</td></tr>
+<tr data-state="1"><td>仪表绘制</td><td>继续被视频层扫描</td><td>LVGL 绘制 ARGB8565</td><td>动画末帧</td></tr>
+<tr data-state="2"><td>仪表首次扫描</td><td>等视频关闭帧接管</td><td>UI 首帧已扫描</td><td>仪表</td></tr>
+<tr data-state="3"><td>视频退役</td><td>解除占用，可写 UI</td><td>UI 正在显示</td><td>仪表</td></tr>
+</tbody></table></div>
+<p class="note">A 指本次扫描的末帧所在内存，因此 A/B 取决于最后送显的是哪一块。</p>
+</figure>
+<ol>
+<li><code>user_disp_finish_boot_video()</code> 等待最后提交的视频帧确实扫描过，同时检查另一帧已经空闲。满足条件后保留视频层，让 LCD 持续读取末帧。</li>
+<li><code>user_disp_boot_take_ui_frames()</code> 把可写的一块放进 <code>frames[0]</code>，把末帧仍在用的一块放进 <code>frames[1]</code>。LVGL 先使用第 0 块。调用 <code>disp_flush()</code> 送显后，端口暂缓首个 flush 的完成确认。</li>
+<li>首个 <code>DISP_EVT_UI_FRAME_DONE</code> 必须对应 <code>fb[0]</code>。<code>disp_wait()</code> 在看到这次事件后，调用 <code>user_disp_boot_release_cover()</code>。后者排队一帧带关闭标记的普通 SDK 视频帧，由 SDK 正常替换末帧。</li>
+<li>等两个启动视频帧描述符都变回 <code>DISP_FB_STA_FREE</code>，再调用 <code>lv_disp_flush_ready()</code>。这样 LVGL 后续绘制和脏区同步才能安全写第二块。</li>
+</ol>
+<p>当前包中的 <code>d_meter_bg.bin</code> 是全不透明的 480×480 背景，仪表首帧可以覆盖下方仍在扫描的末帧。如果以后更换透明底图，要复查首屏的 alpha 覆盖，观察视频退役前是否透出旧 Logo。</p>
+<details><summary>异常时走哪条路</summary><p>从未提交视频帧时，<code>user_disp_finish_boot_video()</code> 归还所借帧，仪表继续初始化。末帧无法安全保留时，尝试提交关闭帧并等待硬件排空，成功后交回 UI 池。若排空仍超时，<code>main.c</code> 记录 <code>dashboard display unavailable</code> 并维持喂狗，避免在 DMA 仍占用时把内存交给 LVGL。</p></details>
+<p class="source"><a href="#src-pool">共享帧交接函数</a> · <a href="#src-lvgl">LVGL 扫描事件与等待路径</a></p>
+</section>
+
+<section id="perf">
+<h2>十、怎么测开机速度，哪些优化真正省时间</h2>
+<figure class="diagram"><figcaption><span>图 13</span>把开机耗时分成四段</figcaption><div class="flow">
+<div><b>首帧准备</b><small>资源打开 → 找视频流 → 取第一帧</small></div>
+<div><b>首帧可见</b><small>解码 → 提交 → 扫描确认 → 背光</small></div>
+<div><b>连续播放</b><small>按 AVI 时基提交，观察慢帧和空帧</small></div>
+<div class="good"><b>仪表接管</b><small>保留末帧 → UI 构建 → 首帧扫描</small></div>
+</div></figure>
+<ul>
+<li><strong>首帧</strong>用 <code>diag boot first backlight</code> 看播放器内部耗时。若需给每一步单独计时，可在 <code>avio_open()</code>、<code>boot_avi_open_video()</code>、首次 <code>boot_avi_load_frame()</code>、解码完成、扫描确认及背光开启处记录 tick。</li>
+<li><strong>播放</strong>综合看 <code>submitted</code>、<code>slots</code>、<code>empty</code>、<code>late</code>、<code>max JPEG</code> 和 <code>submit_gap</code>。<code>late</code> 表示调度超过截止点，<code>submitted</code> 只是提交计数。要确认帧实际显示，可配合帧完成事件或视频实拍。相同平均 fps 时，较大的提交间隔仍会让动画看起来停顿。</li>
+<li><strong>仪表</strong>用 <code>dashboard first scanout</code> 量 UI 初始化至首帧扫描，用录像量可见黑帧，另记录末帧停留时间。两项视觉指标应分别统计。</li>
+</ul>
+<h3>RES7 行 RLE 移到资源打包阶段</h3>
+<figure class="diagram"><figcaption><span>图 14</span>同一组仪表图片数据，压缩在两个不同阶段执行</figcaption>
+<div class="split"><div class="card"><h4>旧版 · 板上启动时压缩</h4><p>原始图片按行读入 → 生成行索引与 RLE → LVGL 读行解码。</p><p><strong>544,320 B → 131,511 B，279 ms</strong>。13:23 历史日志。</p></div>
+<div class="card"><h4>离线 · 固件资源阶段生成</h4><p><code>pack_meter_rle.py</code> 生成行表、数据和 <code>MRL1</code> 尾标 → 附到临时 RES0 → 板上读取。</p><p><strong>131,511 B，25 ms</strong>。15:01 历史日志。</p></div></div>
+</figure>
+<p>这两个数字分别是旧版生成与新版加载同类缓存的耗时，约有 254 ms 差值，整机冷启动还受其他步骤影响。RLE 是无损行编码，目的在于控制仪表缓存开销。<code>RES6 packaged row-RLE unavailable</code> 时，图片走文件解码器。该分支与开机 MJPEG 的清晰度分开排查。</p>
+<p class="source"><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/resource/pack_meter_rle.py">离线行缓存脚本</a> · <a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/AVora/packages/third_party/lvgl_v8/lv_drivers/lv_port_img_cache.c">板端行缓存加载</a> · <a href="#evidence">13:23 和 15:01 日志</a></p>
+</section>
+
+<section id="delivery">
+<h2>十一、客户素材怎么转码、核验和打包</h2>
+<figure class="diagram"><figcaption><span>图 15</span>从客户素材到板上资源</figcaption><div class="flow five">
+<div><b>客户素材</b><small>确认宽高比、时长与文字安全区</small></div>
+<div><b>转码</b><small>AVI / MJPEG / 480×480</small></div>
+<div><b>核验</b><small>ffprobe 检查流、尺寸、fps 和单帧大小</small></div>
+<div><b>重打资源包</b><small>demo_res.bin → RES0</small></div>
+<div class="good"><b>上板</b><small>检查首帧、清晰度与仪表交接</small></div>
+</div></figure>
+<div class="table-wrap"><table class="compact"><thead><tr><th scope="col">项目</th><th scope="col">客户交付示例</th><th scope="col">当前包内样片</th></tr></thead><tbody>
+<tr><td>容器 / 编码</td><td>AVI / MJPEG，导出后核验 MJPG</td><td>AVI / MJPG</td></tr>
+<tr><td>像素大小</td><td>480×480，方形像素</td><td>480×480，1:1 SAR</td></tr>
+<tr><td>视频帧率</td><td>15 fps 示例，可按实际效果与负载调整</td><td>30 fps，69 帧，2.30 s</td></tr>
+<tr><td>音频</td><td>可交无音轨素材。播放链路只取视频。</td><td>一个视频流，无音轨</td></tr>
+<tr><td>画质 / 字节数</td><td>从较高画质开始，检查每个 JPEG 包不超过 131,072 B</td><td>811,168 B 整个文件，板上曾记录最大 JPEG 20,124 B</td></tr>
+</tbody></table></div>
+<h3>转码和校验命令</h3>
+<pre><code>ffmpeg -i "input.mp4" -an -vf "fps=15,scale=480:480:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=480:480:(ow-iw)/2:(oh-ih)/2:black,setsar=1" -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -f avi "boot_animation_logo.avi"
+
+ffprobe -v error -count_packets -show_entries "stream=index,codec_type,codec_name,codec_tag_string,width,height,pix_fmt,avg_frame_rate,nb_read_packets,bits_per_raw_sample:format=duration,size" -of json "boot_animation_logo.avi"
+
+ffprobe -v error -select_streams v:0 -show_entries packet=size -of csv=p=0 "boot_animation_logo.avi" | ForEach-Object { [int]$_ } | Measure-Object -Maximum</code></pre>
+<p>这条示例等比缩放并用黑色补边，<code>-q:v 3</code> 为画质起点。若最大包超限，适度提高 q 值并对照细字和渐变效果。需要铺满画面时，可用等比放大再居中裁 480×480 的策略，先确认 Logo 仍在圆屏安全区内。</p>
+<h3>资源 ID 要查最终产物</h3>
+<ol>
+<li>替换 <code>car_recorder/resource/demo_res/files/boot_animation_logo.avi</code>。打开 <code>demo_res.resprj</code>，用项目现有的资源生成工具重新生成资源包和配套头文件。</li>
+<li><code>temp/demo_res/file.h</code> 的文件列表中 AVI 编号是 <strong>0</strong>。最终 <code>resource/demo_res.h</code> 中 AVI 的 ID 是 <strong>1</strong>，它前面还有 <code>R_ID_TXT_ID_LIST</code>。<code>main.c</code> 使用最终 ID 访问 RES0。当前 <code>demo_res.bin</code> 槽位 1 与源 AVI 已逐字节核对一致。</li>
+<li>正常的打包入口在 <code>car_recorder/script/post_build.c</code>，用 <code>pack_meter_rle.py</code> 产生临时 RES0 再写入固件。换素材后应使用包含新资源包的固件上板，核对路径 <code>/fccfs/RES0/001.avi</code> 和 <code>diag AVI MJPEG bytes</code>。</li>
+</ol>
+<details><summary>用只读脚本核验最终包中的 AVI</summary>
+<p>在工程根目录的 PowerShell 中运行。脚本从最终资源头读取 ID，再取 RES0 索引中的偏移和长度做逐字节比较。</p>
+<pre><code>@'
+from pathlib import Path
+import re
+from struct import unpack_from
+
+root = Path("car_recorder/resource")
+header = (root / "demo_res.h").read_text(encoding="utf-8", errors="replace")
+resource_id = int(re.search(r"(?m)^#define\s+R_ID_FILE_AVI_BOOT_ANIMATION_LOGO\s+(\d+)", header).group(1))
+package = (root / "demo_res.bin").read_bytes()
+source = (root / "demo_res/files/boot_animation_logo.avi").read_bytes()
+index_bytes, = unpack_from("&lt;I", package)
+assert resource_id * 8 + 8 &lt;= index_bytes &lt;= len(package)
+offset, size = unpack_from("&lt;II", package, resource_id * 8)
+assert index_bytes &lt;= offset &lt;= offset + size &lt;= len(package)
+assert package[offset:offset + size] == source, "AVI payload differs"
+print("AVI resource", resource_id, "bytes", size, "matches source")
+'@ | python -</code></pre></details>
+<p class="source"><a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/resource/demo_res.resprj">资源工程</a> · <a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/resource/temp/demo_res/file.h">临时文件索引</a> · <a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/resource/demo_res.h">最终资源头</a> · <a href="file:///D:/Project/HX/ARD00084/ARD00084_Cold/car_recorder/script/post_build.c">固件打包入口</a></p>
+</section>
+
+<section id="verify">
+<h2>十二、故障速查和上板验收</h2>
+<p>在 <code>car_recorder/include/app_config_default.h</code> 用 <code>BOOT_VIDEO_DIAG_ENABLE</code> 控制开机视频与仪表时序诊断。改动配置后的实际值还要检查是否被板级定义覆盖。找错时从最早缺失的正常事件向前追。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">现象</th><th scope="col">先确认</th><th scope="col">源码检查点</th></tr></thead><tbody>
+<tr><td>开机完全不播</td><td>宏选择、资源路径、编码标签、<code>boot AVI failed</code></td><td><code>main.c</code>，<code>boot_avi_open_video()</code>，<code>boot_avi_is_native_jpeg()</code></td></tr>
+<tr><td>灯亮得晚</td><td>首次解码是否堵塞，是否收到视频扫描事件</td><td><code>user_disp_boot_video_wait_scanout()</code></td></tr>
+<tr><td>能播但糊</td><td><code>diag decoded</code> 和 <code>crop/dst</code>，再核对源素材与 JPEG 质量</td><td><code>boot_avi_display_frame()</code>，<code>user_display_prepare_config()</code></td></tr>
+<tr><td>偏色、斜纹、撕裂</td><td>VU 布局、stride、缓存写回、DMA 占用状态</td><td>NV21 帧描述符，LVGL <code>disp_flush()</code></td></tr>
+<tr><td>播放卡顿</td><td>逐帧预算、最大 JPEG、<code>late</code>、<code>submit_gap</code></td><td><code>boot_avi_load_frame()</code> 与播放循环的帧截止时间</td></tr>
+<tr><td>播完亮黑屏或仪表不显示</td><td>先看是否有 <code>dashboard first scanout</code>，再看末帧保留与退役</td><td><code>user_disp_finish_boot_video()</code>、<code>disp_wait()</code>、<code>user_disp_boot_release_cover()</code></td></tr>
+<tr><td>只在个别客户 AVI 失败</td><td>实际编码、SOF0 宽高、单帧大小、流结构与时基</td><td><code>boot_avi_stream()</code>、<code>boot_avi_next_frame()</code></td></tr>
+</tbody></table></div>
+<h3>建议记录的一次验收</h3>
+<div class="qa">
+<label><input type="checkbox">有音轨与无音轨素材都能进入仪表</label>
+<label><input type="checkbox">缺失资源或不合格编码时验证回退</label>
+<label><input type="checkbox">实测开机输出、裁剪区和面板均为 480×480</label>
+<label><input type="checkbox">冷启动重复测试首帧点亮与播放流畅度</label>
+<label><input type="checkbox">慢速录像核对动画到仪表间没有黑帧</label>
+<label><input type="checkbox">确认 UI 首帧扫描后旧帧退役，仪表继续刷新</label>
+</div>
+<p>更换面板时复查 RGB、扫描方向和有效区，更换素材时复查容器、JPEG 和时基，更换仪表背景时复查首帧覆盖。记录素材标识和固件版本，便于把串口、实拍和测试对象对齐。</p>
+<h3 id="evidence">复盘用串口摘录</h3>
+<details><summary>14:12 · 480×480 素材被解到 160×160</summary><pre><code>[781] diag decoded=160x160 NV21(0) stride=160/160 bytes=38400
+[781] diag framebuffer crop=160x160 dst=480x480</code></pre></details>
+<details><summary>14:33 / 14:46 · 两次仪表启动失败</summary><pre><code>[3329] boot pool handoff=212ms status=-116
+
+[3156] boot video layer drained: frame_ends=1
+[3159] disp framebuffer init err
+[3159] disp set config -12
+[3160] boot pool handoff=41ms status=-12
+[3160] dashboard display unavailable: -12</code></pre></details>
+<details><summary>15:01 · 原生分辨率、旧版成功交接及首帧</summary><pre><code>[48] diag LCD RGB_ST7701S_BOE_395IPS 480x480 pclk=24000000Hz scan=0 bus=0x01000000
+[49] diag AVI MJPEG bytes=811168 fps=30.0 period=33333us heap_free=330KiB
+[817] diag JPEG=480x480 bits=8 Y_sampling=2x2 JFIF=1x1 unit=0 parse=0
+[817] diag decoded=480x480 NV21(0) stride=480/480 bytes=345600
+[818] diag framebuffer crop=480x480 dst=480x480 scan=0
+[3117] diag playback submitted=69 slots=69 empty=0 late=0 boot_elapsed=3070ms
+[3117] diag max JPEG=20124B prepare=3ms decode+submit=5ms submit_gap=76ms
+[3165] boot pool handoff=47ms status=0
+[3193] RES7 packaged row-RLE loaded: 480x378, 131511 bytes, 25 ms
+[3953] diag dashboard first scanout=722ms from UI init</code></pre></details>
+<details><summary>当前版本 · 应核对的关键事件（源码定义）</summary><pre><code>boot video shared UI pool: 480x480 NV21 frames=2 bytes=345600
+boot video holding last frame until dashboard scanout
+diag dashboard first scanout=...ms from UI init
+boot video retired after first dashboard frame</code></pre><p class="note">仪表首帧事件必须发生在视频退役之前。首帧诊断由任务打印，现场两条日志的打印先后可能受调度影响。</p></details>
+</section>
+<footer><p>源码基线 <code>ce6ce4d</code> · 工程 <code>D:\Project\HX\ARD00084\ARD00084_Cold</code> · 实机日志日期 2026-12-26</p><a href="#top">回到顶部 ↑</a></footer>
+</main></div>
+<script>
+(() => {
+  const reference = document.querySelector('#jpeg-still');
+  const fallback = document.querySelector('#compare-still');
+  const canvas = document.querySelector('#resampled');
+  const caption = document.querySelector('#resample-caption');
+  const sizeButtons = document.querySelectorAll('[data-size]');
+  const work = document.createElement('canvas');
+  const output = canvas.getContext('2d');
+  const scratch = work.getContext('2d');
+
+  function resizeSample(size) {
+    if (!output || !scratch || !reference.naturalWidth) return;
+    work.width = size;
+    work.height = size;
+    scratch.imageSmoothingQuality = 'high';
+    scratch.drawImage(reference, 0, 0, size, size);
+    output.imageSmoothingQuality = 'high';
+    output.clearRect(0, 0, canvas.width, canvas.height);
+    output.drawImage(work, 0, 0, canvas.width, canvas.height);
+    fallback.hidden = true;
+    canvas.hidden = false;
+    canvas.setAttribute('aria-label', '同一帧经 ' + size + '×' + size + ' 中间分辨率渲染');
+    caption.textContent = size === 480
+      ? '同帧对照 · 480×480 直出'
+      : '同帧模拟 · ' + size + '×' + size + ' → 480×480';
+    sizeButtons.forEach(button => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.size) === size));
+    });
+  }
+
+  sizeButtons.forEach(button => {
+    button.addEventListener('click', () => resizeSample(Number(button.dataset.size)));
+  });
+  if (reference.complete) resizeSample(160);
+  else reference.addEventListener('load', () => resizeSample(160), {once: true});
+
+  const diameter = document.querySelector('#diameter');
+  const density = document.querySelector('#density');
+  diameter.addEventListener('input', () => {
+    density.value = diameter.valueAsNumber > 0 && diameter.validity.valid
+      ? (480 * 25.4 / diameter.valueAsNumber).toFixed(1) + ' PPI'
+      : '480 × 25.4 ÷ 直径（mm）';
+  });
+
+  const stages = [
+    ['继续扫描动画末帧。', 'user_disp_finish_boot_video() 确认末帧已扫描、另一块帧空闲。'],
+    ['仍显示动画末帧。', 'user_disp_boot_take_ui_frames() 把可写的 B 放进 frames[0]，末帧所在的 A 留给视频层。'],
+    ['仪表首帧已覆盖末帧。', '收到对应 fb[0] 的 DISP_EVT_UI_FRAME_DONE，disp_wait() 请求排队关闭视频层。'],
+    ['继续正常显示仪表。', '两个视频描述符空闲后才调用 lv_disp_flush_ready()，A 回到 UI 双缓冲轮换。']
+  ];
+  const stageButtons = document.querySelectorAll('[data-stage]');
+  const rows = document.querySelectorAll('[data-state]');
+  const stageLabels = document.querySelectorAll('#stage-detail span');
+  stageButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      const index = Number(button.dataset.stage);
+      stageLabels.forEach((label, item) => { label.textContent = stages[index][item]; });
+      stageButtons.forEach(item => {
+        item.setAttribute('aria-pressed', String(item === button));
+      });
+      rows.forEach(row => row.classList.toggle('active', Number(row.dataset.state) === index));
+    });
+  });
+
+  const tocLinks = [...document.querySelectorAll('.toc a[href^="#"]:not(.top-link)')];
+  const headings = tocLinks.map(link => document.querySelector(link.getAttribute('href')));
+  function markSection() {
+    let index = 0;
+    for (let i = 0; i < headings.length; i++) {
+      if (headings[i].getBoundingClientRect().top > 125) break;
+      index = i;
+    }
+    tocLinks.forEach((link, i) => {
+      if (i === index) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  let queued = false;
+  window.addEventListener('scroll', () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { markSection(); queued = false; });
+  }, {passive: true});
+  markSection();
+})();
+</script>
+</body>
+</html>

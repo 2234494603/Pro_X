@@ -21,7 +21,13 @@
 
   document.body.dataset.journey = 'home';
 
-  setText('entranceTitle', content.title);
+  // The legacy standalone entry also uses the wordmark as a story trigger.
+  if (byId('storyScene')) {
+    const logo = document.querySelector('.px-logo');
+    logo.id = 'entranceTitle';
+    logo.setAttribute('aria-label', '进入 Pro-X 故事');
+    logo.addEventListener('click', event => event.preventDefault());
+  }
   setText('entranceEyebrow', content.eyebrow);
   setText('entranceStatement', content.statement);
   setText('entranceAttribution', content.attribution);
@@ -95,6 +101,8 @@
     nextIndex = (nextIndex + content.routes.length) % content.routes.length;
     if (nextIndex === activeIndex && source !== 'initial') return;
     activeIndex = nextIndex;
+    document.querySelector('[data-px-page]').dataset.pxPage =
+      content.routes[activeIndex].kind === 'project' ? 'blog' : 'learn';
     cards.forEach((card, index) => {
       const active = index === activeIndex;
       let offset = index - activeIndex;
@@ -115,10 +123,13 @@
     });
     byId('routeProgress').style.transform = `scaleX(${(activeIndex + 1) / content.routes.length})`;
     const selectedTab = tabButtons[activeIndex];
-    const left = selectedTab.offsetLeft - tabs.offsetLeft;
-    if (left < tabs.scrollLeft) tabs.scrollTo({ left, behavior: motion.matches ? 'instant' : 'smooth' });
-    else if (left + selectedTab.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
-      tabs.scrollTo({ left: left + selectedTab.offsetWidth - tabs.clientWidth, behavior: motion.matches ? 'instant' : 'smooth' });
+    const tabBounds = selectedTab.getBoundingClientRect();
+    const visibleLeft = tabs.getBoundingClientRect().left + tabs.clientLeft;
+    const visibleRight = visibleLeft + tabs.clientWidth;
+    if (tabBounds.left < visibleLeft) {
+      tabs.scrollBy({ left: tabBounds.left - visibleLeft, behavior: motion.matches ? 'instant' : 'smooth' });
+    } else if (tabBounds.right > visibleRight) {
+      tabs.scrollBy({ left: tabBounds.right - visibleRight, behavior: motion.matches ? 'instant' : 'smooth' });
     }
     viewport.dataset.active = content.routes[activeIndex].id;
     status.textContent = source === 'initial' ? '' : `已切换至 ${content.routes[activeIndex].title}`;
@@ -128,7 +139,6 @@
   const rotate = direction => selectRoute(activeIndex + direction, 'control');
   byId('routePrevious').addEventListener('click', () => rotate(-1));
   byId('routeNext').addEventListener('click', () => rotate(1));
-  byId('entranceTitle').addEventListener('click', () => { location.href = './Pro_X.html'; });
 
   viewport.addEventListener('wheel', event => {
     if (Math.abs(event.deltaX) + Math.abs(event.deltaY) < 18) return;

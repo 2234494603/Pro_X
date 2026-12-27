@@ -1,6 +1,7 @@
 'use strict';
 
 document.getElementById('entranceRoot').innerHTML = String.raw`
+  <header data-px-page="home"></header>
   <div class="entrance-backdrop" aria-hidden="true">
     <video class="entrance-video" autoplay muted loop playsinline preload="metadata" tabindex="-1">
       <source src="./MP4/14512643_1920_1080_24fps.mp4" type="video/mp4">

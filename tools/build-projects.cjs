@@ -14,14 +14,16 @@ const projects = [
   {slug:'camera-artifacts', title:'摄像头花屏与卡顿', summary:'花屏、偏色、画面方向与视频链路优化，包含图解复盘、会议版、PDF 和修复前后截图。', tags:['摄像头','花屏','卡顿','视频链路'], accent:'#FF7EB6'},
   {slug:'screen-camera-reconnect', title:'屏幕与摄像头重连优化', summary:'从配对、Wi-Fi、TCP 到首帧显示的完整复盘，包含时序图、函数源码及板测记录。', tags:['JBM640','重连','首帧','Wi-Fi','TCP'], accent:'#46D5A5'},
   {slug:'psram-4mb', title:'4 MB PSRAM 内存优化', summary:'HX3508C 等小内存芯片的内存配置指引，附链接脚本、配置头文件、用户配置源码与原始修改包。', tags:['PSRAM','4MB','内存优化','HX3508C'], accent:'#9D8CFF'},
-  {slug:'video-stutter', title:'JBM640 画面卡顿与断联优化', summary:'对照两块板的天线阻抗匹配照片，跟着源码看 RSSI 误判如何解决，动手模拟 TCP 心跳超时和视频恢复。', tags:['JBM640','阻抗匹配','RSSI','TCP 心跳','画面卡顿'], accent:'#56C9EA'}
+  {slug:'video-stutter', title:'JBM640 画面卡顿与断联优化', summary:'对照两块板的天线阻抗匹配照片，跟着源码看 RSSI 误判如何解决，动手模拟 TCP 心跳超时和视频恢复。', tags:['JBM640','阻抗匹配','RSSI','TCP 心跳','画面卡顿'], accent:'#56C9EA'},
+  {slug:'boot-animation', title:'ARD00084 开机动画开发教程', summary:'从 AVI 与 MJPEG 硬解追到 480×480 Framebuffer，再看动画末帧如何无黑屏交给 LVGL 仪表。', tags:['ARD00084','MJPEG','Framebuffer','LVGL'], accent:'#B49BFA', baseHref:'about:srcdoc'}
 ];
 
-const page = (title, body, depth = '../') => `<!doctype html>
+const page = (title, body, depth = '../', guidePage = false) => `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escape(title)} · Pro-X</title><link rel="stylesheet" href="${depth}Interface/knowledge-base.css">
+<title>${escape(title)} · Pro-X</title><link rel="stylesheet" href="${depth}Interface/knowledge-base.css">${guidePage ? '' : `
+<link rel="stylesheet" href="${depth}Interface/pro-x.css"><script defer src="${depth}Interface/pro-x-nav.js"></script>`}
 <style>.catalogue{max-width:1180px;margin:auto;padding:36px 22px 72px}.catalogue h1{font-size:clamp(30px,5vw,52px);line-height:1.2}.catalogue .lead{max-width:820px}.catalogue .entry-grid{margin:28px 0}.catalogue .entry{cursor:default}.catalogue .entry-actions{display:flex;flex-wrap:wrap;gap:8px}.catalogue a{color:inherit;text-underline-offset:4px}.catalogue .btn{text-decoration:none}.catalogue ul{padding-left:24px}.catalogue li{margin:10px 0;overflow-wrap:anywhere}.catalogue pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:24px;border:1px solid var(--line);border-radius:14px;font:15px/1.8 Consolas,"Microsoft YaHei",monospace}.catalogue .note{color:var(--muted);font-size:14px}a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}</style></head>
-<body><div class="water-bg" aria-hidden="true"></div><header class="topbar"><nav class="top-inner" aria-label="主导航"><a class="btn soft" href="${depth}Pro_X.html">← Pro-X 首页</a><a class="btn soft" href="${depth}KnowledgeBase/index.html">全部知识库 / 搜索</a></nav></header><main class="catalogue">${body}</main></body></html>\n`;
+<body><div class="water-bg" aria-hidden="true"></div>${guidePage ? `<header class="topbar"><nav class="top-inner" aria-label="主导航"><a class="btn soft" href="${depth}Pro_X.html">← Pro-X 首页</a><a class="btn soft" href="${depth}KnowledgeBase/index.html">全部知识库 / 搜索</a></nav></header>` : '<header class="topbar" data-px-page="blog"></header>'}<main class="catalogue">${body}</main></body></html>\n`;
 
 // The memory project has a Markdown guide and source files but no original web page.
 const memory = projects.find(project => project.slug === 'psram-4mb');
@@ -75,7 +77,7 @@ const memoryWalkthrough = `
 const memoryHtml = page(memory.title, `<p class="eyebrow">工程实践 / 内存配置</p><h1>${memory.title}</h1><p class="lead">${memory.summary}</p>
 ${memoryWalkthrough}
 <details><summary>对照资料：原始修改指引</summary><pre>${escape(guide)}</pre></details><h2>配套文件与完整源码</h2><p>下面保留原始附件和三个文件的完整内容，方便对照上面的步骤查找。原始文件保持资料包中的配置值。</p><ul>${[markdownName, '4M PSRAM下省内存相关修改.zip', ...sourceFiles].map(name => `<li><a href="${urlPath(name)}" download>${escape(name)}</a></li>`).join('')}</ul>
-${sourceFiles.map(name => `<details open><summary>${escape(name)} · 查看源码</summary><pre><code>${escape(fs.readFileSync(path.join(memoryDir, name), 'utf8'))}</code></pre></details>`).join('')}`, '../../');
+${sourceFiles.map(name => `<details open><summary>${escape(name)} · 查看源码</summary><pre><code>${escape(fs.readFileSync(path.join(memoryDir, name), 'utf8'))}</code></pre></details>`).join('')}`, '../../', true);
 fs.writeFileSync(path.join(memoryDir, 'guide.html'), memoryHtml);
 
 const modules = [];
@@ -94,7 +96,7 @@ for (const project of projects) {
       summary: project.summary, group:'工程实践 · 博客', tags: project.tags,
       accent:project.accent, fileName:path.basename(file), size:bytes.length,
       sha256:crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase(),
-      baseHref:`./EngineeringProjects/${project.slug}/${path.basename(file)}`,
+      baseHref:project.baseHref || `./EngineeringProjects/${project.slug}/${path.basename(file)}`,
       sourceHref:`./EngineeringProjects/${project.slug}/${path.basename(file)}`,
       preserveAppearance:true, base64:bytes.toString('base64')
     };

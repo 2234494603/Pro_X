@@ -2,9 +2,9 @@
 
 window.LVGL_ENTRANCE_CONTENT = Object.freeze({
   title: 'Pro-X',
-  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—08',
+  eyebrow: 'EMBEDDED EXPLORATION LOG · 01—11',
   statement: '从系统与界面出发，走进真实工程现场。',
-  attribution: '2 条学习航线 · 6 组工程博客，滚动切换每一段实践',
+  attribution: '3 条学习路线 · 8 篇工程博客，滚动切换每一段实践',
   footer: 'FreeRTOS · LVGL · ENGINEERING NOTES',
   routes: Object.freeze([
     Object.freeze({
@@ -136,6 +136,53 @@ window.LVGL_ENTRANCE_CONTENT = Object.freeze({
       insight: '对照心跳和解码时间，分清断联和画面冻结。',
       cta: '阅读卡顿与断联复盘',
       resourcesHref: './EngineeringProjects/video-stutter/index.html'
+    }),
+    Object.freeze({
+      id: 'boot-animation', order: '09', kind: 'project', tabTitle: '开机动画',
+      kicker: 'ENGINEERING LOG · ARD00084', title: '开机动画开发教程',
+      subtitle: '从 MJPEG 解码到 LVGL 仪表接管',
+      summary: '沿源码追踪 480×480 直出、Framebuffer 共享和动画末帧交接，查看画质与时序图解。',
+      href: './KnowledgeBase/index.html?module=project-boot-animation-1',
+      accent: '#B49BFA',
+      stats: Object.freeze([
+        Object.freeze({ value: '480×480', label: '开机直出尺寸' }),
+        Object.freeze({ value: '16 张', label: '流程与交互图解' })
+      ]),
+      milestones: Object.freeze(['AVI / MJPEG 解码', '显存 / 双缓冲', '末帧 / 仪表接管']),
+      insight: '保留动画末帧，让仪表首帧准备好再接管屏幕。',
+      cta: '阅读开机动画教程',
+      resourcesHref: './EngineeringProjects/boot-animation/index.html'
+    }),
+    Object.freeze({
+      id: 'beginner-path', order: '10', tabTitle: '从零到项目',
+      kicker: 'LEARNING PATH · LVGL + FREERTOS', title: 'LVGL + FreeRTOS 从零到项目',
+      subtitle: '把界面、任务和消息串成一个项目',
+      summary: '先做 LVGL 页面，再加入 FreeRTOS 任务和消息通信，最后用单一 UI Task 组织消息驱动项目。',
+      href: './KnowledgeBase/index.html?module=beginner-path',
+      accent: '#6FE8B3',
+      stats: Object.freeze([
+        Object.freeze({ value: '4', label: '学习阶段' }),
+        Object.freeze({ value: '1', label: '综合项目' })
+      ]),
+      milestones: Object.freeze(['对象 / 事件 / 布局', '任务 / 队列 / 线程安全', 'UI Task / 消息驱动']),
+      insight: '用队列把业务状态送进 UI Task，让界面更新集中到同一处。',
+      cta: '查看从零到项目路线'
+    }),
+    Object.freeze({
+      id: 'camera-artifacts-meeting', order: '11', kind: 'project', tabTitle: '花屏会议版',
+      kicker: 'ENGINEERING LOG · VIDEO REVIEW', title: '摄像头花屏与卡顿 · 会议版',
+      subtitle: '从修复前后画面对照追到视频链路',
+      summary: '用修复前后截图和提交记录梳理 Sensor、VPP、H.264、传输及屏端解码，快速复盘排查路径。',
+      href: './KnowledgeBase/index.html?module=project-camera-artifacts-2',
+      accent: '#FF9FC8',
+      stats: Object.freeze([
+        Object.freeze({ value: '960×540', label: '屏端目标码流' }),
+        Object.freeze({ value: 'H.264', label: '视频编码' })
+      ]),
+      milestones: Object.freeze(['画面对照 / 异常描述', 'Sensor / VPP / 编码', '传输 / 解码 / 复测']),
+      insight: '把每次方案调整和现场证据对应起来，再判断问题出在哪一段。',
+      cta: '阅读花屏会议版',
+      resourcesHref: './EngineeringProjects/camera-artifacts/index.html'
     })
   ])
 });

@@ -3,10 +3,17 @@
 
 ## 本地使用
 
-打开 `Pro_X.html`，点击“工程实践 · 博客”可进入博客滚动卡片。
-`LearningPortal.html` 包含 8 张循环切换卡片，涵盖 FreeRTOS、LVGL 和 6 组工程博客，支持滚轮、左右箭头、拖动和方向键。
+打开 `Pro_X.html`，使用顶部导航切换首页、知识库、学习航线、工程实践和 UI 资源库。“工程实践”直接进入博客卡片。
+公共导航和样式分别由 `Interface/pro-x-nav.js` 和 `Interface/pro-x.css` 维护，素材浏览器的专用样式位于 `Interface/ui-resources.css`。
+`LearningPortal.html` 包含 11 张循环切换卡片，对应知识库的 3 条学习路线和 8 篇工程博客，支持滚轮、左右箭头、拖动和方向键。
 卡片的阅读按钮打开正文，“文档与附件”打开对应项目的全部资料。顶部标签栏可横向滚动，键盘 Home / End 可跳到首尾卡片。
 `KnowledgeBase/index.html` 支持全部模块的全文检索与阅读；`EngineeringProjects/index.html` 提供分类目录与附件下载。
+
+## UI 资源库
+
+[分类总览](UIResources/index.html) 按素材用途整理了 57 个分类、981 组素材。支持名称与尺寸搜索、倍率切换、动画预览、收藏与分类下载。知识库搜索结果中的“在 UI 资源库中搜索”会沿用当前关键词。
+
+素材文件、离线下载数据和[分类对照表](UIResources/分类对照表.csv)均在 `UIResources/` 下。请随项目一同复制该目录。两个大型 AI、PDF 设计源文件使用 Git LFS，克隆后可运行 `git lfs pull` 获取原文件。
 
 ## 工程实践资料
 
@@ -16,6 +23,7 @@
 - 屏幕与摄像头重连优化：图解与 Markdown 复盘。
 - 4 MB PSRAM 内存优化：修改指引、配置源码、链接脚本与修改包。
 - [JBM640 画面卡顿与断联优化](KnowledgeBase/index.html?module=project-video-stutter-1) 涵盖天线阻抗匹配、双向心跳源码、超时演示和双板配置步骤。
+- [ARD00084 开机动画开发教程](KnowledgeBase/index.html?module=project-boot-animation-1) 涵盖 MJPEG 解码、480×480 直出、显存共享和仪表无黑屏接管。
 
 资料保存在 `EngineeringProjects/`，原始 ZIP 位于 `EngineeringProjects/originals/`；各项目内的附件保持原文件内容。
 部分原文引用的 `AVora`、`car_recorder` 等硬件工程源码未包含在原资料包中，需要另外提供对应工程才能跳转查阅。

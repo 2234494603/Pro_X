@@ -698,6 +698,15 @@ button { -webkit-tap-highlight-color: transparent; }
 .brand strong { font-size: 16px; letter-spacing: .03em; }
 .brand span { color: #80908a; font-size: 12px; }
 .top-actions { gap: 7px; }
+.top-actions a.btn, .results .section-title a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.results .section-title { flex-wrap: wrap; gap: 10px; }
+.results .section-title .btn { margin-left: auto; }
 .btn {
   min-height: 40px;
   padding: 0 16px;

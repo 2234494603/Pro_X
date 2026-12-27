@@ -8,28 +8,17 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
     <span class="video-scrim"></span>
   </div>
   <div class="app">
-    <header class="topbar">
-      <div class="top-inner">
-        <div class="brand">
-          <span class="mark" aria-hidden="true"></span>
-          <div>
-            <strong>LVGL 个人知识库</strong>
-            <span>模块化知识库，支持相对路径部署</span>
-          </div>
-        </div>
-        <div class="top-actions">
-          <button class="btn soft" id="homeBtn" type="button">入口首页</button>
-          <a class="btn soft" href="./LearningPortal.html?route=mcu-rendering">工程实践 · 博客</a>
+    <header class="topbar" data-px-page="library">
+        <div class="px-tools">
           <button class="btn soft" id="copyIndexBtn" type="button">复制目录</button>
           <button class="btn soft" id="downloadBtn" type="button">导出当前模块</button>
         </div>
-      </div>
     </header>
 
     <div class="home-area">
       <section class="hero">
         <div class="hero-card">
-          <span class="eyebrow">青春活力 · 纸浆米白 · 模块化知识库</span>
+          <span class="eyebrow">LVGL · 嵌入式知识库</span>
           <h1>从 LVGL 学习到真实工程实践</h1>
           <p class="lead">查 Designer、学 FreeRTOS，也可以阅读 MCU 渲染、设备重连、摄像头花屏和内存优化的工程复盘。输入关键词，即可检索全部知识模块。</p>
         </div>
@@ -37,7 +26,7 @@ document.getElementById('knowledgeBaseRoot').innerHTML = String.raw`
 
       <section class="search-panel">
         <div class="search-box">
-          <input id="search" type="search" autocomplete="off" aria-label="搜索知识库" placeholder="搜索：事件、页面跳转、队列、SD卡、LV_EVENT_CLICKED……">
+          <input id="search" type="search" autocomplete="off" aria-label="搜索知识库" placeholder="搜索事件、页面跳转、队列等">
           <button class="btn primary" id="searchBtn" type="button">搜索知识库</button>
         </div>
       </section>
